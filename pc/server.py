@@ -86,6 +86,12 @@ def save_config():
 
 import library  # noqa: E402
 import waker  # noqa: E402
+import keys  # noqa: E402
+
+IS_MAC = sys.platform == "darwin"
+if IS_MAC:
+    import macos  # noqa: E402
+KEYBOARD = keys.Keyboard(keys.make_backend())
 
 library.set_logger(lambda m: log(m))
 SHORTCUTS = library.Shortcuts(CONFIG, save_config)
@@ -103,6 +109,9 @@ def local_ip():
 
 
 def message_box(text, title="PC Ultimate Controller"):
+    if IS_MAC:
+        macos.message_box(text, title)
+        return
     threading.Thread(
         target=lambda: ctypes.windll.user32.MessageBoxW(0, text, title, 0x40),
         daemon=True,
@@ -216,6 +225,9 @@ def _key(vk=0, scan=0, flags=0):
 
 
 def mouse_move(dx, dy):
+    if IS_MAC:
+        macos.mouse_move(int(dx), int(dy))
+        return
     _send(_mouse(MOUSE_MOVE, int(dx), int(dy)))
 
 
@@ -319,6 +331,9 @@ def invoke_at(pt):
 
 
 def mouse_click(button):
+    if IS_MAC:
+        macos.mouse_click(button)
+        return
     if not _user32:
         return
     # Plain clicks work on the taskbar too now (the special UI Automation path was only needed
@@ -331,16 +346,26 @@ def mouse_click(button):
 
 
 def mouse_button(button, pressed):
+    if IS_MAC:
+        macos.mouse_button(button, pressed)
+        return
     down, up = BUTTONS.get(button, BUTTONS["left"])
     if _user32:
         _user32.mouse_event(down if pressed else up, 0, 0, 0, 0)
 
 
 def mouse_scroll(steps, horizontal=False):
+    if IS_MAC:
+        macos.mouse_scroll(steps, horizontal)
+        return
     _send(_mouse(MOUSE_HWHEEL if horizontal else MOUSE_WHEEL, data=int(steps) * 120))
 
 
 def press_key(name):
+    if IS_MAC:
+        if not macos.media_key(name):
+            KEYBOARD.tap(name)
+        return
     vk = VK.get(name)
     if vk is None:
         return
@@ -509,6 +534,9 @@ def post_text(text):
 
 
 def type_text(text):
+    if IS_MAC:
+        macos.type_text(text)
+        return
     data = text.encode("utf-16-le")
     events = []
     for i in range(0, len(data), 2):
@@ -685,7 +713,10 @@ async def media_watcher():
         await asyncio.sleep(1.0)
         if not clients:
             continue
-        vol = await loop.run_in_executor(None, run_com, lambda auto: library.get_volume(), 5)
+        if IS_MAC:
+            vol = await loop.run_in_executor(None, macos.get_volume)
+        else:
+            vol = await loop.run_in_executor(None, run_com, lambda auto: library.get_volume(), 5)
         if vol is not None:
             vol = (round(vol[0], 3), vol[1])
         if vol != last_volume:
@@ -721,11 +752,21 @@ async def handle(msg):
         mouse_scroll(msg.get("n", 0), bool(msg.get("h")))
     elif t == "key":
         press_key(msg.get("k", ""))
+    elif t == "kdown":
+        KEYBOARD.down(msg.get("k", ""))
+    elif t == "kup":
+        KEYBOARD.up(msg.get("k", ""))
+    elif t == "combo":
+        await loop.run_in_executor(None, KEYBOARD.combo, list(msg.get("k") or []))
+    elif t == "release_all":
+        KEYBOARD.release_all()
     elif t == "text":
         type_text(msg.get("s", ""))
     elif t == "media":
         a = msg.get("a", "")
-        if a in ("playpause", "next", "prev") and await media_session_command(a):
+        if IS_MAC:
+            press_key("f" if a == "fullscreen" else a)
+        elif a in ("playpause", "next", "prev") and await media_session_command(a):
             pass
         elif a in ("next", "prev") and await loop.run_in_executor(None, skip_episode, a):
             pass
@@ -738,7 +779,10 @@ async def handle(msg):
     elif t == "volume":
         global last_volume
         level = float(msg.get("v", 0))
-        await loop.run_in_executor(None, run_com, lambda auto: library.set_volume(level), 5)
+        if IS_MAC:
+            await loop.run_in_executor(None, macos.set_volume, level)
+        else:
+            await loop.run_in_executor(None, run_com, lambda auto: library.set_volume(level), 5)
         last_volume = (round(level, 3), False)
     elif t == "list_shortcuts":
         return {"t": "shortcuts", "items": await loop.run_in_executor(None, SHORTCUTS.public_list)}
@@ -859,6 +903,10 @@ async def waker_unlink():
 
 def ask_approval(name, ip):
     """Blocking Yes/No box on the PC; closes itself after PAIR_TIMEOUT_S (counts as No)."""
+    if IS_MAC:
+        return macos.ask_yes_no(f'"{name}" wants to control this Mac.\n\nPhone address: {ip}\n\n'
+                                "Allow it only if this is your phone.",
+                                "PC Ultimate Controller - new phone", PAIR_TIMEOUT_S)
     text = (f'"{name}" wants to control this PC.\n\nPhone address: {ip}\n\n'
             "Allow it? Choose Yes only if this is your phone.")
     flags = MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL
@@ -1080,6 +1128,22 @@ async def _stream_body(ws, first, peer, loop):
         log(f"stream stop {peer}")
 
 
+def client_gone(ws):
+    """A phone left: let go of any key it was holding so nothing stays stuck."""
+    clients.discard(ws)
+    released = KEYBOARD.release_all()
+    if released:
+        log(f"released held keys {released}")
+
+
+async def key_watchdog():
+    while True:
+        await asyncio.sleep(1.0)
+        old = KEYBOARD.expire()
+        if old:
+            log(f"released keys held too long {old}")
+
+
 async def client_handler(ws, *_):
     peer = getattr(ws, "remote_address", ("?",))[0]
     try:
@@ -1116,7 +1180,7 @@ async def client_handler(ws, *_):
     except Exception:
         pass
     finally:
-        clients.discard(ws)
+        client_gone(ws)
         authed_ips[peer] = authed_ips.get(peer, 1) - 1
         if authed_ips[peer] <= 0:
             authed_ips.pop(peer, None)
@@ -1146,6 +1210,7 @@ def remote_identity():
 
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
+             "os": "mac" if IS_MAC else "windows",
              "remote": remote_access, "waker": bool(CONFIG.get("waker"))}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
@@ -1166,7 +1231,7 @@ def start_remote():
         fast=lambda t: fast_input(t),
         hello_messages=lambda: hello_messages(remote_access=True),
         add_client=clients.add,
-        remove_client=clients.discard,
+        remove_client=client_gone,
         log=log,
         screen_factory=make_rtc_screen,
     )
@@ -1274,11 +1339,11 @@ class RtcScreen:
             return self.info()
         if t == "abs":
             x, y = self.cap.to_screen(m.get("x", 0), m.get("y", 0))
-            _user32.SetCursorPos(x, y)
+            set_cursor(x, y)
             return None
         if t == "tap":
             x, y = self.cap.to_screen(m.get("x", 0), m.get("y", 0))
-            _user32.SetCursorPos(x, y)
+            set_cursor(x, y)
             await loop.run_in_executor(None, mouse_click, m.get("b", "left"))
             return None
         if t == "ack":
@@ -1305,6 +1370,13 @@ async def make_rtc_screen():
     loop = asyncio.get_running_loop()
     cap = await loop.run_in_executor(_capture_pool, _get_capturer)
     return RtcScreen(cap, "auto")
+
+
+def set_cursor(x, y):
+    if IS_MAC:
+        macos.move_to(x, y)
+    elif _user32:
+        _user32.SetCursorPos(x, y)
 
 
 class FastInput(asyncio.DatagramProtocol):
@@ -1345,7 +1417,14 @@ def replace_old_instance():
     try:
         with open(PID_PATH) as f:
             old = int(f.read().strip())
-        if old != os.getpid():
+        if old != os.getpid() and IS_MAC:
+            import signal
+            try:
+                os.kill(old, signal.SIGTERM)
+                time.sleep(1.0)
+            except OSError:
+                pass
+        elif old != os.getpid():
             subprocess.run(["taskkill", "/PID", str(old), "/F"], capture_output=True, creationflags=CREATE_NO_WINDOW)
             time.sleep(1.0)
     except Exception:
@@ -1369,12 +1448,14 @@ async def main():
     async with websockets.serve(client_handler, "0.0.0.0", PORT, compression=None, max_size=2 ** 22):
         ip = local_ip()
         print(f"PC Ultimate Controller running on {ip}:{PORT}  PIN: {CONFIG['pin']}")
-        print("Now-playing info:", "on" if MediaManager else "off (run setup.bat to install it)")
+        if not IS_MAC:
+            print("Now-playing info:", "on" if MediaManager else "off (run setup.bat to install it)")
         if NEW_PIN:
             message_box(f"PC Ultimate Controller is running.\n\nPC address: {ip}\n\n"
                         "On your phone open the app and tap Find my PC.\n"
                         "A box will appear here asking you to allow the phone - choose Yes.")
         asyncio.create_task(media_watcher())
+        asyncio.create_task(key_watchdog())
         start_remote()
         await asyncio.Future()
 

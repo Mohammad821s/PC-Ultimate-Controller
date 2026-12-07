@@ -3,6 +3,7 @@ pointer and encodes JPEG frames. Quality is picked by the phone or adapted autom
 ("auto") from how fast the phone acknowledges frames."""
 import ctypes
 import io
+import sys
 import threading
 import time
 import zlib
@@ -16,12 +17,15 @@ except Exception:  # pragma: no cover - reported to the phone
     mss = Image = ImageDraw = None
     AVAILABLE = False
 
+if sys.platform != "win32":  # streaming is Windows only for now
+    AVAILABLE = False
+
 # height, JPEG quality
 PRESETS = {"1080": (1080, 80), "720": (720, 72), "480": (480, 62)}
 AUTO_LADDER = [(360, 55), (480, 60), (540, 64), (720, 70), (900, 74), (1080, 78)]
 AUTO_START = 3  # 720p
 
-_user32 = ctypes.windll.user32
+_user32 = ctypes.windll.user32 if sys.platform == "win32" else None
 _ARROW = [(0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12)]
 
 

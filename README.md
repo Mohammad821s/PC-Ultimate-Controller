@@ -1,12 +1,16 @@
 # PC Ultimate Controller
 
-Control your Windows PC from your Android phone, over your home network.
+Control your Windows PC or Mac from your Android phone, over your home network.
 
 - Touchpad (one finger moves, tap = left click, two-finger tap = right click, two fingers scroll)
 - Floating touchpad that stays on top of any app
 - Home-screen widget: YouTube, Netflix, Crunchyroll, Fortnite, media buttons, floating touchpad
 - Media notification with what is playing on the PC (shows in the Now Bar / quick settings)
-- Keyboard: type on the phone, send to the PC
+- Keyboard with two modes:
+  - **Type**: what you type on the phone appears on the PC as you type (Arabic too), with Ctrl, Alt, Shift and Win/Command keys, arrows, Esc, Tab, F1-F12 and more
+  - **Keys**: a full PC keyboard; hold keys as long as you like, hold several at once (hold Alt and tap Tab)
+  - Modifier keys work like sticky keys: hold one, tap it once for the next key, or tap twice to lock it (the light on the key shows which)
+  - One-tap shortcuts that match the PC's system (Copy, Paste, Switch app, Screenshot...), plus your own: tap **+ Add**, long-press one of yours to remove it
 
 ## Download
 
@@ -21,6 +25,14 @@ Every push to `main` builds a new release automatically.
 1. Download `PC-Server.zip` and extract it somewhere permanent (e.g. `Documents\PC-Ultimate-Controller`).
 2. Run `setup.bat` and accept the administrator prompt. It installs what it needs, registers a startup task with administrator rights (so clicks also work on the taskbar and admin windows) and starts the server.
 3. A window shows the PC address. If Windows Firewall asks, allow **Private and Public** networks.
+
+**Mac (macOS 12 or later)**
+1. Download `PC-Server.zip`, extract it somewhere permanent (e.g. `Documents/PC-Ultimate-Controller`).
+2. Open Terminal in that folder and run `bash setup_mac.sh`. It installs what it needs and starts the server at every login.
+3. Allow it under System Settings > Privacy & Security > Accessibility (the script prints the exact item to add and opens the page).
+4. Pair the phone the same way as on Windows: a box on the Mac asks to allow it.
+
+On a Mac the touchpad, keyboard, shortcuts, volume and media keys work. Screen streaming and PC sound are Windows only for now. `bash stop_mac.sh` stops it.
 
 **Phone**
 1. Open the APK link above in Chrome and install it (allow Chrome to install unknown apps the first time).

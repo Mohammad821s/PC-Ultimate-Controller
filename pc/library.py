@@ -4,12 +4,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
 import urllib.request
 import uuid
 
+IS_MAC = sys.platform == "darwin"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_DIR = os.path.join(HERE, "icons")
 ICON_SCRIPT = os.path.join(HERE, "icon.ps1")
@@ -98,7 +100,11 @@ _apps_cache = {"at": 0, "items": []}
 
 
 def list_apps(force=False):
-    """Everything in the Start menu (desktop and Store apps), as name + AppID."""
+    """Everything in the Start menu (desktop and Store apps), as name + AppID.
+    On a Mac: the apps in the Applications folders, as name + path."""
+    if IS_MAC:
+        import macos
+        return macos.list_apps()
     if not force and _apps_cache["items"] and time.time() - _apps_cache["at"] < 300:
         return _apps_cache["items"]
     try:
@@ -180,6 +186,8 @@ def icon_path(sid):
 
 
 def extract_app_icon(app_id, out):
+    if IS_MAC:
+        return
     """Renders the Start-menu icon of an app (desktop or Store) to a PNG."""
     _ensure_icon_script()
     try:
@@ -335,6 +343,8 @@ class Shortcuts:
 def run(sc):
     """Opens a shortcut on the PC."""
     kind = sc.get("type")
+    if IS_MAC:
+        return _run_mac(sc, kind)
     if kind == "website":
         url = sc.get("url", "")
         if url and "://" not in url:
@@ -359,6 +369,28 @@ def run(sc):
         cmd = sc.get("command", "").strip()
         if re.match(r"^[A-Za-z][\w+.-]*://", cmd):
             os.startfile(cmd)
+        elif cmd:
+            subprocess.Popen(cmd, shell=True)
+
+
+def _run_mac(sc, kind):
+    import macos
+    if kind == "website":
+        url = sc.get("url", "")
+        if url and "://" not in url:
+            url = "https://" + url
+        browser = sc.get("browser") or ""
+        macos.open_target(url, browser if browser.endswith(".app") else None)
+    elif kind == "app":
+        app = sc.get("app_id") or find_app_id(sc.get("app_name") or sc.get("name", ""))
+        if app:
+            macos.open_target(app)
+        else:
+            _log(f"app not found for shortcut {sc.get('name')}")
+    elif kind == "command":
+        cmd = sc.get("command", "").strip()
+        if re.match(r"^[A-Za-z][\w+.-]*://", cmd):
+            macos.open_target(cmd)
         elif cmd:
             subprocess.Popen(cmd, shell=True)
 

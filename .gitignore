@@ -9,3 +9,5 @@ server.pid
 app/src/main/res/font/
 pc/icons/
 pc/icon.ps1
+pc/.venv/
+pc/server.out

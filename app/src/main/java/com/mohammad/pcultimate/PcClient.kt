@@ -110,6 +110,8 @@ object PcState {
     var status by mutableStateOf("Not connected")
     var pcName by mutableStateOf("")
     var pcVersion by mutableStateOf("")
+    /** "windows" or "mac": the keyboard shows the matching keys and shortcuts. */
+    var pcOs by mutableStateOf("windows")
     var media by mutableStateOf<MediaState?>(null)
     var volume by mutableStateOf<Float?>(null)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList())
@@ -299,7 +301,8 @@ object PcClient {
                 val version = j.optString("version")
                 val host = appCtx?.let { Prefs.host(it) } ?: ""
                 udpHandler.post { udpTarget = try { InetAddress.getByName(host) } catch (e: Exception) { null } }
-                main.post { PcState.pcName = name; PcState.pcVersion = version }
+                val os = j.optString("os", "windows").ifBlank { "windows" }
+                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os }
                 val isRemote = j.optBoolean("remote")
                 if (!isRemote) {
                     val relay = j.optString("relay"); val rid = j.optString("rid")
@@ -405,6 +408,12 @@ object PcClient {
     fun click(button: String) = send(JSONObject().put("t", "click").put("b", button))
     fun key(k: String) = send(JSONObject().put("t", "key").put("k", k))
     fun text(s: String) = send(JSONObject().put("t", "text").put("s", s))
+    /** Key held down / let go, by name ("ctrl", "a", "f5", "left"...). Never queued: a late key is worse than none. */
+    fun keyDown(k: String) = send(JSONObject().put("t", "kdown").put("k", k), false)
+    fun keyUp(k: String) = send(JSONObject().put("t", "kup").put("k", k), false)
+    /** Presses the keys together and lets go, like Ctrl+C. */
+    fun combo(keys: List<String>) = send(JSONObject().put("t", "combo").put("k", JSONArray(keys)), false)
+    fun releaseAll() = send(JSONObject().put("t", "release_all"), false)
     fun media(action: String) = send(JSONObject().put("t", "media").put("a", action))
     fun shortcut(id: String) = send(JSONObject().put("t", "shortcut").put("id", id))
     fun setVolume(v: Float) = send(JSONObject().put("t", "volume").put("v", v.toDouble()), false)

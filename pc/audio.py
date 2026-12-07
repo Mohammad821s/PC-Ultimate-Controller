@@ -4,6 +4,7 @@ speakers/headphones keep playing normally) and hands 20 ms chunks to whoever lis
 Chunks are 16-bit little-endian stereo PCM at 48 kHz (960 frames = 3840 bytes)."""
 import ctypes
 import queue
+import sys
 import threading
 import time
 
@@ -19,6 +20,9 @@ try:
     AVAILABLE = True
 except Exception:  # pragma: no cover - reported to the phone
     np = sc = None
+    AVAILABLE = False
+
+if sys.platform != "win32":  # loopback recording is Windows only for now
     AVAILABLE = False
 
 

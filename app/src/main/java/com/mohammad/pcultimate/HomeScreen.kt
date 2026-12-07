@@ -322,39 +322,6 @@ internal fun TouchpadPanel(modifier: Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun KeyboardSheet(onDismiss: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf("") }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val send = { if (text.isNotEmpty()) { PcClient.text(text); text = "" } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = cs.surface) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Type on your PC", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Text goes to the window in focus") },
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() })
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoundControl(R.drawable.ic_backspace, "Backspace", 52.dp, cs.surfaceContainerHigh, cs.onSurface) { PcClient.key("backspace") }
-                RoundControl(R.drawable.ic_enter, "Enter", 52.dp, cs.surfaceContainerHigh, cs.onSurface) { PcClient.key("enter") }
-                Button(onClick = send, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
-                    Icon(painterResource(R.drawable.ic_send), null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp)); Text("Send")
-                }
-            }
-        }
-    }
-}
-
 /** Plain click with the standard ripple. */
 fun Modifier.combinedClickableCompat(onClick: () -> Unit): Modifier = this.clickable(onClick = onClick)
 
