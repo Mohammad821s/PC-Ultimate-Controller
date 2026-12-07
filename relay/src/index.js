@@ -11,6 +11,9 @@
 // approved, so a wake request is accepted only from those phones even when the PC is off.
 import { DurableObject } from "cloudflare:workers";
 import FLASH_HTML from "./flash.html";
+import APP_HTML from "./app.html";
+import ICON_180 from "./icon-180.bin";
+import ICON_512 from "./icon-512.bin";
 
 const FW_URL = "https://github.com/Mohammad821s/PC-Ultimate-Controller/releases/download/waker-fw/pc-waker.bin";
 
@@ -40,6 +43,24 @@ export default {
       const r = await fetch(FW_URL, { cf: { cacheTtl: 300 } });
       if (!r.ok) return new Response("firmware not built yet", { status: 404 });
       return new Response(r.body, { headers: { "content-type": "application/octet-stream", "access-control-allow-origin": "*" } });
+    }
+    // the web app: touchpad and keyboard for any phone (iPhone included), connecting through this relay
+    if (url.pathname === "/app" || url.pathname === "/app/") {
+      return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+    }
+    if (url.pathname === "/app/manifest.webmanifest") {
+      const r = url.searchParams.get("r") || "";
+      return Response.json({
+        name: "PC Ultimate Controller", short_name: "PC Controller",
+        start_url: ID_RE.test(r) ? `/app#r=${r}` : "/app", scope: "/app",
+        display: "standalone", orientation: "portrait", background_color: "#0E1116", theme_color: "#0E1116",
+        icons: [{ src: "/app/icon-180.png", sizes: "180x180", type: "image/png" },
+                { src: "/app/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }],
+      }, { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache" } });
+    }
+    if (url.pathname === "/app/icon-180.png" || url.pathname === "/app/icon-512.png") {
+      return new Response(url.pathname.endsWith("180.png") ? ICON_180 : ICON_512,
+        { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     }
     if (url.pathname !== "/pc" && url.pathname !== "/phone" && url.pathname !== "/waker") return new Response("not found", { status: 404 });
     const id = url.searchParams.get("id") || "";

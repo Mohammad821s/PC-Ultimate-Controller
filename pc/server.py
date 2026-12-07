@@ -978,28 +978,35 @@ async def authorize(ws, first, peer):
         return False, "wrong_pin" if pin else "not_paired"
     if known_device(th):
         return True, ""
+    reason = await request_pairing(th, name, peer,
+                                   lambda: ws.send(json.dumps({"t": "pair_wait", "timeout": PAIR_TIMEOUT_S})))
+    return (not reason), reason
+
+
+async def request_pairing(th, name, peer, on_wait):
+    """Asks on the PC whether a new phone may control it. Returns "" when allowed, else the reason."""
     for k in [k for k, f in pair_pending.items() if f.done() and k != th]:
         pair_pending.pop(k, None)
     fut = pair_pending.get(th)
     if fut is None:
         if pair_pending:
-            return False, "busy"
+            return "busy"
         loop = asyncio.get_running_loop()
         fut = loop.run_in_executor(None, ask_approval, name, peer)
         pair_pending[th] = fut
         log(f"pairing request from {name} {peer}")
     try:
-        await ws.send(json.dumps({"t": "pair_wait", "timeout": PAIR_TIMEOUT_S}))
+        await on_wait()
         approved = await asyncio.shield(fut)
     finally:
         if fut.done():
             pair_pending.pop(th, None)
     if not approved:
-        return False, "denied"
+        return "denied"
     if not known_device(th):
         add_device(th, name)
         log(f"paired {name} {peer}")
-    return True, ""
+    return ""
 
 
 # ---------------------------------------------------------------- screen streaming
@@ -1251,9 +1258,62 @@ def remote_identity():
     return ident
 
 
+def phone_link():
+    """Address of the web app (works on iPhone too) that connects to this PC from any network."""
+    if not remote.AVAILABLE or not relay_url():
+        return ""
+    base = relay_url().replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
+    return f"{base}/app#r={remote_identity()['id']}"
+
+
+def write_phone_page(open_it=True):
+    """phone_link.html: the web app link and a QR code to scan with the phone's camera."""
+    link = phone_link()
+    if not link:
+        print("Remote access is off on this computer (aiortc missing), so the phone link isn't available.")
+        return ""
+    qr = ""
+    try:
+        import qrcode
+        import qrcode.image.svg
+        img = qrcode.make(link, image_factory=qrcode.image.svg.SvgPathFillImage, box_size=12, border=2)
+        qr = img.to_string(encoding="unicode")
+    except Exception as e:
+        log(f"QR code unavailable: {e!r}")
+    page = os.path.join(HERE, "phone_link.html")
+    with open(page, "w", encoding="utf-8") as f:
+        f.write(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect your phone</title>
+<style>
+body{{font:16px/1.5 system-ui,sans-serif;background:#0E1116;color:#E9EDF3;margin:0;display:grid;place-items:center;min-height:100vh}}
+main{{max-width:30rem;padding:2rem}} h1{{font-size:1.5rem;margin:0 0 .5rem}} p{{color:#9AA4B5;margin:.4rem 0}}
+.qr{{background:#fff;border-radius:16px;padding:12px;width:240px;margin:1.5rem 0}} .qr svg{{width:100%;height:auto;display:block}}
+a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
+</style>
+<main><h1>Connect your phone</h1>
+<p>Scan this with the phone's camera. It works on iPhone and Android, at home or on any other network.</p>
+<div class="qr">{qr}</div>
+<ol><li>Open the link that appears.</li>
+<li>iPhone: tap Share, then Add to Home Screen. Android: menu, then Add to Home screen.</li>
+<li>Open it from the home screen and allow the phone in the box that appears on this computer.</li></ol>
+<p>Or send this link to the phone: <a href="{link}">{link}</a></p>
+</main></html>""")
+    print("Phone link:", link)
+    if open_it:
+        try:
+            if IS_MAC:
+                subprocess.Popen(["open", page])
+            else:
+                os.startfile(page)
+        except Exception as e:
+            print("Open this file to see the QR code:", page, e)
+    return page
+
+
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
-             "os": "mac" if IS_MAC else "windows",
+             "os": "mac" if IS_MAC else "windows", "web": phone_link(),
              "remote": remote_access, "waker": bool(CONFIG.get("waker"))}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
@@ -1270,6 +1330,7 @@ def start_remote():
     remote_agent = remote.RemoteAgent(
         relay_url(), ident["id"], ident["key"],
         is_paired=lambda token: known_device(token_hash(token)) is not None,
+        approve=lambda token, name, on_wait: request_pairing(token_hash(token), name, "over the internet", on_wait),
         handle=handle,
         fast=lambda t: fast_input(t),
         hello_messages=lambda: hello_messages(remote_access=True),
@@ -1494,6 +1555,7 @@ async def main():
         if not IS_MAC:
             print("Now-playing info:", "on" if MediaManager else "off (run setup.bat to install it)")
         if NEW_PIN:
+            write_phone_page()
             message_box(f"PC Ultimate Controller is running.\n\nPC address: {ip}\n\n"
                         "On your phone open the app and tap Find my PC.\n"
                         "A box will appear here asking you to allow the phone - choose Yes.")
@@ -1504,6 +1566,9 @@ async def main():
 
 
 if __name__ == "__main__":
+    if "--phone-link" in sys.argv:
+        write_phone_page()
+        sys.exit(0)
     try:
         asyncio.run(main())
     except OSError as e:

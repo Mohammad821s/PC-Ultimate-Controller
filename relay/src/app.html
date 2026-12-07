@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PC Controller">
+<meta name="theme-color" content="#0E1116">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<link rel="icon" href="/app/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<title>PC Ultimate Controller</title>
+<style>
+:root{
+  --bg:#0E1116; --surface:#171B22; --high:#1F2530; --highest:#262D39;
+  --on:#E9EDF3; --on-var:#9AA4B5; --outline:#3A4354;
+  --accent:#2F6BEB; --accent-on:#fff; --accent-soft:#1D2D52; --accent-text:#C5D6FF;
+  --pad:#0A0910; --cap:#262D39; --lip:#15191F;
+  --r-lg:26px; --r-md:16px; --r-sm:12px;
+  --ui:"Inter",system-ui,-apple-system,sans-serif; --display:"Manrope","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#F3F5F8; --surface:#FFFFFF; --high:#EEF1F5; --highest:#E3E7ED;
+    --on:#121821; --on-var:#5B6576; --outline:#B8C0CC;
+    --accent-soft:#DCE6FB; --accent-text:#1A3F8F;
+    --cap:#FFFFFF; --lip:#AAB3C0;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--on);font:15px/1.4 var(--ui);overscroll-behavior:none}
+body{position:fixed;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible,.cap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+#app{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;
+  padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px)}
+header{display:flex;align-items:center;gap:12px;min-height:44px}
+header .who{flex:1;min-width:0}
+header h1{margin:0;font:800 20px/1.2 var(--display);letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p{margin:2px 0 0;color:var(--on-var);font-size:12.5px}
+
+#pad{position:relative;flex:1;border-radius:var(--r-lg);background:var(--pad);touch-action:none;overflow:hidden;
+  background-image:radial-gradient(circle, #1B1F29 1.2px, transparent 1.3px);background-size:22px 22px;background-position:center}
+#pad .hint{position:absolute;left:0;right:0;bottom:18px;text-align:center;color:#6D7789;font-size:12.5px;pointer-events:none;transition:opacity .2s}
+#pad .finger{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+  background:rgb(47 107 235 / .18);border:1.2px solid rgb(47 107 235 / .45);pointer-events:none;opacity:0;transition:opacity .12s}
+#pad.touching .finger{opacity:1}
+#pad.touching .hint{opacity:0}
+.clicks{display:grid;grid-template-columns:1fr 1fr;height:52px;border-radius:var(--r-md);overflow:hidden;background:var(--surface)}
+.clicks button{font-weight:500}
+.clicks button+button{border-left:1px solid var(--high)}
+.clicks button:active{background:var(--high)}
+.bigbtn{height:52px;border-radius:var(--r-md);background:var(--surface);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+.bigbtn:active{transform:scale(.98)}
+
+/* not connected yet */
+#gate{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:var(--bg);z-index:5}
+#gate[hidden]{display:none}
+#gate .card{max-width:340px;text-align:left}
+#gate h2{margin:0 0 8px;font:800 24px/1.2 var(--display);letter-spacing:-.3px}
+#gate p{margin:0 0 20px;color:var(--on-var)}
+#gate .row{display:flex;gap:10px}
+#gate .primary{height:48px;padding:0 22px;border-radius:14px;background:var(--accent);color:var(--accent-on);font-weight:600}
+#gate .spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--high);border-top-color:var(--accent);margin-bottom:18px;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* keyboard sheet */
+#scrim{position:absolute;inset:0;background:rgb(0 0 0 / .45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:8}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;background:var(--surface);border-radius:24px 24px 0 0;
+  padding:8px 10px calc(env(safe-area-inset-bottom) + 14px);transform:translateY(105%);transition:transform .26s cubic-bezier(.2,.9,.25,1);
+  display:flex;flex-direction:column;gap:12px;max-height:92%}
+body.kb #scrim{opacity:1;pointer-events:auto}
+body.kb #sheet{transform:none}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--outline);margin:4px auto 2px;opacity:.6}
+.bar{display:flex;align-items:center;gap:8px;padding:0 4px}
+.seg{display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--high)}
+.seg button{padding:8px 18px;border-radius:11px;color:var(--on-var);font-weight:500}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--on);font-weight:700}
+.spacer{flex:1}
+.strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 4px;-webkit-overflow-scrolling:touch}
+.strip::-webkit-scrollbar{display:none}
+.pill{flex:none;min-height:36px;padding:8px 14px;border-radius:var(--r-sm);background:var(--high);font-weight:600;font-size:14px;white-space:nowrap}
+.pill.on{background:var(--accent-soft);color:var(--accent-text)}
+.pill:active{transform:scale(.97)}
+
+.typer{position:relative;margin:0 4px;min-height:56px;border-radius:var(--r-md);background:var(--high);padding:14px 16px;display:flex}
+.typer .ph{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);color:var(--on-var);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.typer input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--on);font:16px var(--ui);caret-color:var(--accent)}
+.typer input::placeholder{color:var(--on-var)}
+.row{display:flex;gap:6px}
+.keys{display:flex;flex-direction:column;gap:6px}
+
+/* keycaps: a top that sinks into its lip when pressed */
+.cap{position:relative;flex:1 1 0;min-width:0;height:46px;border-radius:9px;background:var(--cap);color:var(--on);
+  box-shadow:0 3.5px 0 var(--lip);margin-bottom:3.5px;display:flex;align-items:center;justify-content:center;
+  font:700 15px var(--display);touch-action:none;transition:transform 55ms,box-shadow 55ms,background 70ms}
+.cap.down{transform:translateY(2.5px);box-shadow:0 1px 0 var(--lip);filter:brightness(.88)}
+.cap.accent{background:var(--accent);color:var(--accent-on);box-shadow:0 3.5px 0 #1A3F8F}
+.cap.accent.down{box-shadow:0 1px 0 #1A3F8F}
+.cap .sub{position:absolute;right:4px;bottom:2px;font:500 9.5px var(--ui);opacity:.5}
+.cap[data-led]::before{content:"";position:absolute;left:7px;top:6px;width:12px;height:3px;border-radius:2px;background:currentColor;opacity:.14}
+.cap[data-led="once"]::before{background:var(--accent);opacity:.6}
+.cap[data-led="on"]{background:var(--accent-soft);color:var(--accent-text)}
+.cap[data-led="on"]::before{background:var(--accent);opacity:1}
+.strip .cap{flex:none;min-width:52px;padding:0 10px;height:42px;font-size:13.5px}
+.fn .cap{min-width:44px;height:36px;font-size:12px}
+.k-sm{font-size:12px}
+.updown{flex:1 1 0;display:flex;flex-direction:column;gap:2px}
+.updown .cap{height:20px;margin-bottom:2px;font-size:11px}
+[hidden]{display:none!important}
+#sheet{overflow-y:auto;scrollbar-width:none}
+/* phone on its side: shorter keys so the whole keyboard fits */
+@media (max-height:500px){
+  #sheet{gap:8px;padding-top:4px;max-height:100%;border-radius:18px 18px 0 0}
+  .grab{display:none}
+  .cap{height:34px;font-size:13px}
+  .fn .cap{height:28px}
+  .updown .cap{height:15px}
+  .pill{min-height:30px;padding:5px 12px}
+  .seg button{padding:5px 14px}
+}
+@media (prefers-reduced-motion: reduce){ #sheet,.cap,#scrim{transition:none} #gate .spinner{animation:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="who"><h1 id="pcName">Your computer</h1><p id="status">Connecting</p></div>
+  </header>
+  <div id="pad" aria-label="Touchpad"><div class="finger"></div><div class="hint">Tap to click, two fingers to scroll</div></div>
+  <div class="clicks">
+    <button data-click="left">Left click</button>
+    <button data-click="right">Right click</button>
+  </div>
+  <button class="bigbtn" id="kbOpen">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M6 13h.01M18 13h.01M9 15.5h6"/></svg>
+    Keyboard
+  </button>
+</div>
+
+<div id="gate">
+  <div class="card">
+    <div class="spinner" id="gSpin"></div>
+    <h2 id="gTitle">Connecting</h2>
+    <p id="gText">Reaching your computer.</p>
+    <div class="row"><button class="primary" id="gRetry" hidden>Try again</button></div>
+  </div>
+</div>
+
+<div id="scrim"></div>
+<section id="sheet" aria-label="Keyboard">
+  <div class="grab"></div>
+  <div class="bar">
+    <div class="seg" role="tablist">
+      <button role="tab" data-mode="type">Type</button>
+      <button role="tab" data-mode="keys">Keys</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="pill" id="arabic" hidden aria-label="Show Arabic letters on keys">ع</button>
+  </div>
+  <div class="strip" id="shortcuts"></div>
+  <div id="typePanel" class="keys">
+    <label class="typer"><span class="ph" id="typerHint">Type here and it appears on your computer</span><input id="typer" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="enter" aria-label="Type on your computer"></label>
+    <div class="row" id="modRow"></div>
+    <div class="strip" id="navStrip"></div>
+    <div class="row" id="typeBottom"></div>
+  </div>
+  <div id="keysPanel" class="keys" hidden></div>
+</section>
+
+<script>
+"use strict";
+// ================================================================ connection
+// The relay introduces this page to the computer; then a direct WebRTC link carries the same
+// messages as the Android app ("ctl") and the pointer movement ("fast"). Works on any network.
+const RELAY = location.origin;
+const Z = "​"; // kept at the start of the typing field so delete works on an empty field
+const store = {
+  get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
+  set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} },
+};
+const hashRid = new URLSearchParams(location.hash.slice(1)).get("r");
+const rid = hashRid || store.get("puc_rid") || "";
+if (hashRid) store.set("puc_rid", hashRid);
+// "Add to Home Screen" opens the manifest's start address: give it this computer's link
+if (rid) document.querySelector('link[rel="manifest"]').href = "/app/manifest.webmanifest?r=" + encodeURIComponent(rid);
+let token = store.get("puc_token");
+if (!token) {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  token = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  store.set("puc_token", token);
+}
+const deviceName = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad"
+  : /Android/.test(navigator.userAgent) ? "Android phone" : "Phone (web)";
+
+let pc = null, ctl = null, fast = null, ws = null, open = false, failTimer = null, retryTimer = null, delay = 2000;
+let pcOs = "windows";
+
+const $ = id => document.getElementById(id);
+function gate(state, title, text, retry) {
+  $("gate").hidden = state === "ready";
+  $("gSpin").hidden = state !== "busy";
+  $("gTitle").textContent = title || "";
+  $("gText").textContent = text || "";
+  $("gRetry").hidden = !retry;
+  $("status").textContent = state === "ready" ? "Connected" : title;
+}
+$("gRetry").onclick = () => { delay = 2000; connect(); };
+
+function cleanup() {
+  clearTimeout(failTimer); clearTimeout(retryTimer);
+  try { ws && ws.close() } catch (e) {}
+  try { pc && pc.close() } catch (e) {}
+  ws = pc = ctl = fast = null; open = false;
+}
+
+function fail(reason, final) {
+  cleanup();
+  const T = {
+    offline: ["Your computer is off", "Turn it on, or check that it's connected to the internet."],
+    relay: ["No internet", "This phone can't reach the internet right now."],
+    net: ["Couldn't connect", "Your computer didn't answer from this network."],
+    denied: ["Not allowed", "Your computer said no. Tap Try again to ask again."],
+    busy: ["Your computer is busy", "It's answering another phone. Try again in a moment."],
+    not_paired: ["Allow this phone", "Tap Try again, then allow it in the box on your computer."],
+    closed: ["Disconnected", "Reconnecting."],
+  }[reason] || ["Couldn't connect", "Try again."];
+  gate(final ? "fail" : "busy", T[0], T[1], true);
+  if (!final) { retryTimer = setTimeout(connect, delay); delay = Math.min(delay * 2, 30000); }
+}
+
+function connect() {
+  cleanup();
+  if (!rid) {
+    gate("fail", "Open the link from your computer", "On your computer, open phone_link and scan the QR code with this phone's camera.", false);
+    return;
+  }
+  gate("busy", "Connecting", "Reaching your computer.", false);
+  let peer;
+  try { peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] }); }
+  catch (e) { gate("fail", "Not supported", "This browser can't make the connection. Use Safari or Chrome.", false); return; }
+  pc = peer;
+  ctl = peer.createDataChannel("ctl");
+  fast = peer.createDataChannel("fast", { ordered: false, maxRetransmits: 0 });
+  ctl.onopen = () => {
+    if (pc !== peer) return;
+    open = true; delay = 2000; clearTimeout(failTimer);
+    try { ws && ws.close() } catch (e) {} ws = null;
+    gate("ready");
+  };
+  ctl.onmessage = e => { try { onMessage(JSON.parse(e.data)) } catch (x) {} };
+  ctl.onclose = () => { if (pc === peer && open) { Mods.forget(); fail("closed") } };
+  peer.onconnectionstatechange = () => {
+    if (pc !== peer) return;
+    if (peer.connectionState === "failed") fail("net");
+    if (peer.connectionState === "disconnected" && open) { Mods.forget(); fail("closed") }
+  };
+  let sent = false;
+  const sendOffer = () => {
+    if (sent || pc !== peer || !ws || ws.readyState !== 1 || !peer.localDescription) return;
+    sent = true;
+    ws.send(JSON.stringify({ t: "offer", sdp: peer.localDescription.sdp, mode: "control", token, device: deviceName }));
+  };
+  peer.onicegatheringstatechange = () => { if (peer.iceGatheringState === "complete") sendOffer(); };
+  const sock = new WebSocket(RELAY.replace(/^http/, "ws") + "/phone?id=" + encodeURIComponent(rid));
+  ws = sock;
+  sock.onopen = () => { if (peer.iceGatheringState === "complete") sendOffer(); };
+  sock.onmessage = e => {
+    let m; try { m = JSON.parse(e.data) } catch (x) { return }
+    if (pc !== peer) return;
+    if (m.t === "relay_hello" && !m.pc_online) fail("offline");
+    else if (m.t === "pc_offline" && !open) fail("offline");
+    else if (m.t === "pair_wait") gate("busy", "Allow this phone", "A box has opened on your computer. Choose Allow there.", false);
+    else if (m.t === "answer") peer.setRemoteDescription({ type: "answer", sdp: m.sdp }).catch(() => fail("net"));
+    else if (m.t === "auth_fail") fail(m.reason, true);
+  };
+  sock.onerror = () => { if (pc === peer && !open) fail("relay"); };
+  peer.createOffer().then(o => peer.setLocalDescription(o)).then(() => setTimeout(sendOffer, 3000)).catch(() => fail("net"));
+  failTimer = setTimeout(() => { if (pc === peer && !open) fail("net") }, 80000); // room for the approval box
+}
+
+function onMessage(m) {
+  if (m.t === "hello") {
+    $("pcName").textContent = m.name || "Your computer";
+    if (m.os) { pcOs = m.os; renderShortcuts(); renderMods(); renderKeys(); }
+  } else if (m.t === "lang") {
+    lang = m.name || ""; renderShortcuts(); renderKeys();
+  }
+}
+
+function send(o) { if (open && ctl && ctl.readyState === "open") ctl.send(JSON.stringify(o)); }
+function sendFast(s, fallback) {
+  if (open && fast && fast.readyState === "open") fast.send(s); else send(fallback);
+}
+const Pc = {
+  move: (dx, dy) => sendFast(`m,${dx},${dy}`, { t: "move", dx, dy }),
+  scroll: n => sendFast(`s,${n}`, { t: "scroll", n }),
+  click: b => send({ t: "click", b }),
+  down: k => send({ t: "kdown", k }),
+  up: k => send({ t: "kup", k }),
+  key: k => send({ t: "key", k }),
+  text: s => send({ t: "text", s }),
+  combo: k => send({ t: "combo", k }),
+  releaseAll: () => send({ t: "release_all" }),
+  lang: () => send({ t: "lang" }),
+};
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { Mods.reset(); return; }
+  if (!open) { delay = 2000; connect(); }
+});
+
+// ================================================================ touchpad
+(() => {
+  const pad = $("pad"), dot = pad.querySelector(".finger");
+  const sens = 2.0, slop = 10, step = 14;
+  let last = null, lastT = 0, downT = 0, travel = 0, maxN = 1, accX = 0, accY = 0, scrollAcc = 0, speed = 0;
+  const center = ts => { let x = 0, y = 0; for (const t of ts) { x += t.clientX; y += t.clientY } return { x: x / ts.length, y: y / ts.length } };
+  const box = () => pad.getBoundingClientRect();
+  pad.addEventListener("touchstart", e => {
+    e.preventDefault();
+    if (e.touches.length === e.changedTouches.length) {   // first finger
+      downT = e.timeStamp; travel = 0; maxN = 1; accX = accY = scrollAcc = speed = 0;
+    }
+    maxN = Math.max(maxN, e.touches.length);
+    last = center(e.touches); lastT = e.timeStamp;
+    const b = box(); dot.style.left = (last.x - b.left) + "px"; dot.style.top = (last.y - b.top) + "px";
+    pad.classList.add("touching");
+  }, { passive: false });
+  pad.addEventListener("touchmove", e => {
+    e.preventDefault();
+    const c = center(e.touches), dx = c.x - last.x, dy = c.y - last.y, dt = Math.max(1, e.timeStamp - lastT);
+    last = c; lastT = e.timeStamp; travel += Math.abs(dx) + Math.abs(dy);
+    const b = box(); dot.style.left = (c.x - b.left) + "px"; dot.style.top = (c.y - b.top) + "px";
+    if (e.touches.length >= 2) {
+      scrollAcc += dy;
+      while (Math.abs(scrollAcc) >= step) { const d = scrollAcc > 0 ? 1 : -1; Pc.scroll(d); scrollAcc -= d * step; }
+    } else if (maxN === 1) {
+      const v = Math.hypot(dx, dy) / dt;
+      speed += (Math.min(v, 4) - speed) * 0.3;
+      const gain = sens * (1 + 0.8 * Math.min(speed, 2.5));
+      accX += dx * gain; accY += dy * gain;
+      const ix = Math.trunc(accX), iy = Math.trunc(accY);
+      if (ix || iy) { Pc.move(ix, iy); accX -= ix; accY -= iy; }
+    }
+  }, { passive: false });
+  const end = e => {
+    e.preventDefault();
+    if (e.touches.length) { last = center(e.touches); return; }
+    if (e.type === "touchend" && travel < slop && e.timeStamp - downT < 300) Pc.click(maxN >= 2 ? "right" : "left");
+    pad.classList.remove("touching");
+  };
+  pad.addEventListener("touchend", end, { passive: false });
+  pad.addEventListener("touchcancel", end, { passive: false });
+  // a mouse or trackpad on a computer browser, for testing
+  let mouseDown = false, mx = 0, my = 0, mt = 0, mtravel = 0;
+  pad.addEventListener("mousedown", e => { mouseDown = true; mx = e.clientX; my = e.clientY; mt = e.timeStamp; mtravel = 0 });
+  window.addEventListener("mousemove", e => {
+    if (!mouseDown) return;
+    const dx = e.clientX - mx, dy = e.clientY - my; mx = e.clientX; my = e.clientY; mtravel += Math.abs(dx) + Math.abs(dy);
+    const ix = Math.round(dx * sens), iy = Math.round(dy * sens); if (ix || iy) Pc.move(ix, iy);
+  });
+  window.addEventListener("mouseup", e => { if (mouseDown && mtravel < slop && e.timeStamp - mt < 300) Pc.click("left"); mouseDown = false });
+  document.querySelectorAll("[data-click]").forEach(b => b.onclick = () => Pc.click(b.dataset.click));
+})();
+
+// ================================================================ keyboard: keys and characters
+const K = (name, label, shifted, arabic) => ({ name, label, shifted, arabic });
+const L = (c, arabic) => K(c, c, c.toUpperCase(), arabic);
+const ROW1 = [K("grave","`","~","ذ"),K("1","1","!"),K("2","2","@"),K("3","3","#"),K("4","4","$"),K("5","5","%"),K("6","6","^"),
+  K("7","7","&"),K("8","8","*"),K("9","9","("),K("0","0",")"),K("minus","-","_"),K("equal","=","+")];
+const ROW2 = [L("q","ض"),L("w","ص"),L("e","ث"),L("r","ق"),L("t","ف"),L("y","غ"),L("u","ع"),L("i","ه"),L("o","خ"),L("p","ح"),
+  K("lbracket","[","{","ج"),K("rbracket","]","}","د"),K("backslash","\\","|")];
+const ROW3 = [L("a","ش"),L("s","س"),L("d","ي"),L("f","ب"),L("g","ل"),L("h","ا"),L("j","ت"),L("k","ن"),L("l","م"),
+  K("semicolon",";",":","ك"),K("quote","'","\"","ط")];
+const ROW4 = [L("z","ئ"),L("x","ء"),L("c","ؤ"),L("v","ر"),L("b","لا"),L("n","ى"),L("m","ة"),K("comma",",","<","و"),K("period",".",">","ز"),K("slash","/","?","ظ")];
+const NAV = [K("esc","Esc"),K("tab","Tab"),K("left","←"),K("up","↑"),K("down","↓"),K("right","→"),K("home","Home"),K("end","End"),
+  K("pageup","PgUp"),K("pagedown","PgDn"),K("delete","Del"),K("insert","Ins")].concat([...Array(12)].map((_, i) => K("f" + (i + 1), "F" + (i + 1))));
+const FN = [K("esc","Esc")].concat([...Array(12)].map((_, i) => K("f" + (i + 1), "F" + (i + 1))),
+  [K("printscreen","PrtSc"),K("insert","Ins"),K("delete","Del"),K("home","Home"),K("end","End"),K("pageup","PgUp"),K("pagedown","PgDn")]);
+
+// which key types a character, for shortcuts typed while a modifier is on (Ctrl+ب is Ctrl+F)
+const CHAR = new Map();
+for (let c = 97; c <= 122; c++) { const ch = String.fromCharCode(c); CHAR.set(ch, [ch]); CHAR.set(ch.toUpperCase(), ["shift", ch]); }
+for (let d = 0; d <= 9; d++) CHAR.set(String(d), [String(d)]);
+for (const k of [...ROW1, ...ROW2, ...ROW3, ...ROW4]) {
+  if (k.label.length === 1 && !CHAR.has(k.label)) CHAR.set(k.label, [k.name]);
+  if (k.shifted && k.shifted.length === 1 && !CHAR.has(k.shifted)) CHAR.set(k.shifted, ["shift", k.name]);
+  if (k.arabic && k.arabic.length === 1) CHAR.set(k.arabic, [k.name]);
+}
+CHAR.set("أ", ["shift","h"]); CHAR.set("إ", ["shift","y"]); CHAR.set("آ", ["shift","n"]);
+[..."٠١٢٣٤٥٦٧٨٩"].forEach((c, i) => CHAR.set(c, [String(i)]));
+CHAR.set(" ", ["space"]);
+
+const isMac = () => pcOs === "mac";
+const modLabel = n => isMac() ? { ctrl: "control", alt: "option", shift: "shift", meta: "⌘ cmd" }[n]
+                              : { ctrl: "Ctrl", alt: "Alt", shift: "Shift", meta: "Win" }[n];
+let lang = "";
+
+// ================================================================ modifiers
+// Hold one while pressing another key, tap once for the next key only, tap twice to lock it.
+// A modifier reaches the computer only together with another key. On Windows a lone tap of Win
+// opens the Start menu, as on a real keyboard; two quick taps lock it.
+const Mods = {
+  names: ["ctrl", "alt", "shift", "meta"],
+  st: {}, used: new Set(), unlocking: new Set(), onPc: new Set(), lastWin: 0,
+  get(n) { return this.st[n] || "off" },
+  anyOn() { return this.names.some(n => this.get(n) !== "off") },
+  down(n) { if (!this.onPc.has(n)) { this.onPc.add(n); Pc.down(n) } },
+  up(n) { if (this.onPc.delete(n)) Pc.up(n) },
+  press(n) {
+    const s = this.get(n);
+    if (s === "off") { this.st[n] = "held"; this.used.delete(n) }
+    else if (s === "once") this.st[n] = "locked";
+    else if (s === "locked") this.unlocking.add(n);
+    paintMods();
+  },
+  release(n) {
+    const s = this.get(n);
+    if (s === "held") {
+      this.up(n);
+      if (this.used.has(n)) this.st[n] = "off";
+      else if (n === "meta" && !isMac()) {
+        Pc.down("meta"); Pc.up("meta");
+        const now = Date.now(), dbl = now - this.lastWin < 400;
+        this.lastWin = dbl ? 0 : now;
+        this.st[n] = dbl ? "locked" : "off";
+      } else this.st[n] = "once";
+      this.used.delete(n);
+    } else if (s === "locked" && this.unlocking.delete(n)) { this.up(n); this.st[n] = "off" }
+    paintMods();
+  },
+  beforeKey() { for (const n of this.names) if (this.get(n) !== "off") this.down(n) },
+  afterKey() {
+    for (const n of this.names) {
+      const s = this.get(n);
+      if (s === "held") this.used.add(n);
+      else if (s === "once") { this.up(n); this.st[n] = "off" }
+    }
+    paintMods();
+  },
+  reset() { for (const n of this.names) { this.up(n); this.st[n] = "off" } this.used.clear(); this.unlocking.clear(); Pc.releaseAll(); paintMods() },
+  forget() { this.st = {}; this.used.clear(); this.unlocking.clear(); this.onPc.clear(); paintMods() },
+};
+const pressKey = n => { Mods.beforeKey(); Pc.down(n) };
+const releaseKey = n => { Pc.up(n); Mods.afterKey() };
+
+function paintMods() {
+  document.querySelectorAll(".cap[data-mod]").forEach(c => {
+    const s = Mods.get(c.dataset.mod);
+    c.dataset.led = s === "locked" ? "on" : s === "off" ? "off" : "once";
+  });
+  const shift = Mods.get("shift") !== "off";
+  document.querySelectorAll(".cap[data-shifted]").forEach(c => {
+    c.firstChild.textContent = shift ? c.dataset.shifted : c.dataset.label;
+  });
+  $("typerHint").textContent = Mods.anyOn() ? "Press a letter for the shortcut" : "Type here and it appears on your computer";
+}
+
+// ================================================================ keycaps
+// Down and up are sent separately, so holding a key holds it on the computer, and several
+// fingers can hold several keys. Keys in a scrolling strip are sent when the finger lifts,
+// so a swipe that scrolls the strip doesn't press anything.
+function cap(label, { width, cls, onDown, onUp, repeat = true, tapOnly = false, sub, desc } = {}) {
+  const el = document.createElement("button");
+  el.className = "cap" + (cls ? " " + cls : "");
+  el.append(document.createTextNode(label));
+  if (sub) { const s = document.createElement("span"); s.className = "sub"; s.textContent = sub; el.append(s) }
+  if (width) el.style.flexGrow = width;
+  el.setAttribute("aria-label", desc || label);
+  let fired = false, t1 = 0, t2 = 0, active = false;
+  const stopRepeat = () => { clearTimeout(t1); clearInterval(t2) };
+  el.addEventListener("pointerdown", e => {
+    e.preventDefault(); active = true; el.classList.add("down");
+    try { el.setPointerCapture(e.pointerId) } catch (x) {}
+    fired = !tapOnly;
+    if (!tapOnly) onDown();
+    if (repeat) t1 = setTimeout(() => { if (!fired) { fired = true; onDown() } t2 = setInterval(onDown, 45) }, 420);
+  });
+  const finish = commit => {
+    if (!active) return; active = false; stopRepeat(); el.classList.remove("down");
+    if (!fired && commit) { fired = true; onDown() }
+    if (fired && onUp) onUp();
+  };
+  el.addEventListener("pointerup", () => finish(true));
+  el.addEventListener("pointercancel", () => finish(false));
+  el.addEventListener("contextmenu", e => e.preventDefault());
+  return el;
+}
+const keyCap = (k, opts = {}) => {
+  const el = cap(opts.label ?? k.label, { ...opts, desc: k.name, sub: opts.arabic ? k.arabic : undefined,
+    onDown: () => pressKey(k.name), onUp: () => releaseKey(k.name) });
+  if (k.shifted && opts.label === undefined) { el.dataset.shifted = k.shifted; el.dataset.label = k.label }
+  return el;
+};
+const modCap = (n, opts = {}) => {
+  const el = cap(modLabel(n), { ...opts, repeat: false, onDown: () => Mods.press(n), onUp: () => Mods.release(n) });
+  el.dataset.mod = n; el.dataset.led = "off";
+  return el;
+};
+const langCap = (opts = {}) => cap(lang || "Lang", { ...opts, repeat: false, desc: "Switch the computer's keyboard language", onDown: () => Pc.lang(), onUp: null });
+
+// ================================================================ shortcuts
+const WIN_COMBOS = [["Copy",["ctrl","c"]],["Paste",["ctrl","v"]],["Cut",["ctrl","x"]],["Undo",["ctrl","z"]],["Redo",["ctrl","y"]],
+  ["Select all",["ctrl","a"]],["Find",["ctrl","f"]],["Save",["ctrl","s"]],["Switch app",["alt","tab"]],["New tab",["ctrl","t"]],
+  ["Close tab",["ctrl","w"]],["Reopen tab",["ctrl","shift","t"]],["Close window",["alt","f4"]],["Desktop",["meta","d"]],
+  ["Task view",["meta","tab"]],["Files",["meta","e"]],["Screenshot",["meta","shift","s"]],["Rename",["f2"]],["Refresh",["f5"]]];
+const MAC_COMBOS = [["Copy",["meta","c"]],["Paste",["meta","v"]],["Cut",["meta","x"]],["Undo",["meta","z"]],["Redo",["meta","shift","z"]],
+  ["Select all",["meta","a"]],["Find",["meta","f"]],["Save",["meta","s"]],["Switch app",["meta","tab"]],["New tab",["meta","t"]],
+  ["Close tab",["meta","w"]],["Reopen tab",["meta","shift","t"]],["Quit app",["meta","q"]],["Spotlight",["meta","space"]],
+  ["Mission Control",["ctrl","up"]],["Screenshot",["meta","shift","4"]],["Refresh",["meta","r"]]];
+function pill(text, onClick, cls) {
+  const b = document.createElement("button"); b.className = "pill" + (cls ? " " + cls : ""); b.textContent = text; b.onclick = onClick; return b;
+}
+function renderShortcuts() {
+  const s = $("shortcuts"); s.replaceChildren();
+  s.append(pill(lang ? "Language: " + lang : "Language", () => Pc.lang()));
+  for (const [label, keys] of (isMac() ? MAC_COMBOS : WIN_COMBOS)) s.append(pill(label, () => Pc.combo(keys)));
+}
+
+// ================================================================ type mode
+function renderMods() {
+  const r = $("modRow"); r.replaceChildren(...Mods.names.map(n => modCap(n, { cls: "k-sm" })));
+  paintMods();
+}
+(() => {
+  $("navStrip").append(...NAV.map(k => keyCap(k, { tapOnly: true })));
+  $("typeBottom").append(
+    keyCap(K("backspace","⌫"), { width: 1 }),
+    keyCap(K("space","space"), { width: 1.6, cls: "k-sm" }),
+    keyCap(K("enter","Enter"), { width: 1.2, cls: "accent k-sm" }));
+  const input = $("typer");
+  let sent = "";
+  const hint = () => { $("typerHint").hidden = sent.length > 0 };
+  const reset = () => { sent = ""; input.value = Z; input.setSelectionRange(1, 1); hint() };
+  reset();
+  input.addEventListener("focus", () => { if (!input.value.startsWith(Z)) reset(); setTimeout(() => input.setSelectionRange(input.value.length, input.value.length), 0) });
+  input.addEventListener("input", () => {
+    const v = input.value;
+    const lostZ = !v.startsWith(Z);
+    const now = lostZ ? v : v.slice(1);
+    let p = 0; while (p < sent.length && p < now.length && sent[p] === now[p]) p++;
+    const removed = sent.length - p + (lostZ ? 1 : 0);
+    const added = now.slice(p);
+    if (Mods.anyOn() && added) {
+      for (const c of added) { const ks = CHAR.get(c) || CHAR.get(c.toLowerCase()); if (!ks) continue; Mods.beforeKey(); Pc.combo(ks); Mods.afterKey() }
+      input.value = Z + sent; input.setSelectionRange(input.value.length, input.value.length);
+      return;
+    }
+    for (let i = 0; i < removed; i++) Pc.key("backspace");
+    if (added) Pc.text(added);
+    if (now.length > 300) reset(); else { sent = now; input.value = Z + sent; input.setSelectionRange(input.value.length, input.value.length); hint() }
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); Pc.key("enter"); reset() }
+  });
+})();
+
+// ================================================================ keys mode
+let arabic = store.get("puc_arabic") === "1";
+function renderKeys() {
+  const p = $("keysPanel"); p.replaceChildren();
+  const row = (...els) => { const r = document.createElement("div"); r.className = "row"; r.append(...els); return r };
+  const fn = document.createElement("div"); fn.className = "strip fn"; fn.style.padding = "0";
+  fn.append(...FN.map(k => keyCap(k, { tapOnly: true })));
+  const a = { arabic };
+  const updown = document.createElement("div"); updown.className = "updown";
+  updown.append(keyCap(K("up","↑")), keyCap(K("down","↓")));
+  p.append(fn,
+    row(...ROW1.map(k => keyCap(k, a)), keyCap(K("backspace","⌫"), { width: 1.6 })),
+    row(keyCap(K("tab","Tab"), { width: 1.4, cls: "k-sm" }), ...ROW2.map(k => keyCap(k, a))),
+    row(keyCap(K("caps","Caps"), { width: 1.7, cls: "k-sm", label: "Caps" }), ...ROW3.map(k => keyCap(k, a)), keyCap(K("enter","Enter"), { width: 1.9, cls: "accent k-sm" })),
+    row(modCap("shift", { width: 2.2, cls: "k-sm" }), ...ROW4.map(k => keyCap(k, a)), modCap("shift", { width: 2.2, cls: "k-sm" })),
+    row(modCap("ctrl", { width: 1.3, cls: "k-sm" }), modCap(isMac() ? "alt" : "meta", { width: 1.3, cls: "k-sm" }),
+        modCap(isMac() ? "meta" : "alt", { width: 1.3, cls: "k-sm" }), langCap({ width: 1.2, cls: "k-sm" }),
+        keyCap(K("space",""), { width: 3.4 }), keyCap(K("left","←")), updown, keyCap(K("right","→"))));
+  paintMods();
+}
+$("arabic").onclick = () => { arabic = !arabic; store.set("puc_arabic", arabic ? "1" : "0"); $("arabic").classList.toggle("on", arabic); renderKeys() };
+$("arabic").classList.toggle("on", arabic);
+
+// ================================================================ sheet
+let mode = store.get("puc_mode") || "type";
+function setMode(m) {
+  mode = m; store.set("puc_mode", m);
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
+  $("typePanel").hidden = m !== "type"; $("keysPanel").hidden = m !== "keys"; $("arabic").hidden = m !== "keys";
+  if (m === "type" && document.body.classList.contains("kb")) $("typer").focus(); else $("typer").blur();
+}
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$("kbOpen").onclick = () => { document.body.classList.add("kb"); setMode(mode) };
+$("scrim").onclick = () => { document.body.classList.remove("kb"); $("typer").blur(); Mods.reset() };
+// the iPhone keyboard covers the bottom of the page: lift the sheet above it
+if (window.visualViewport) {
+  const lift = () => { const vv = window.visualViewport; $("sheet").style.bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px" };
+  visualViewport.addEventListener("resize", lift); visualViewport.addEventListener("scroll", lift);
+}
+
+renderShortcuts(); renderMods(); renderKeys(); setMode(mode);
+connect();
+</script>
+</body>
+</html>

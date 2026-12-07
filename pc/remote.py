@@ -48,11 +48,13 @@ class ChannelClient:
 
 class RemoteAgent:
     def __init__(self, relay_url, room_id, key, *, is_paired, handle, fast, hello_messages,
-                 add_client, remove_client, log, on_status=None, screen_factory=None):
+                 add_client, remove_client, log, on_status=None, screen_factory=None, approve=None):
         self.relay_url = relay_url.rstrip("/")
         self.room_id = room_id
         self.key = key
         self.is_paired = is_paired          # token -> bool
+        # async (token, name, on_wait) -> "" if the person at the PC allowed this new phone, else the reason
+        self.approve = approve
         self.handle = handle                # async msg -> reply dict | None
         self.fast = fast                    # "m,dx,dy" / "s,n"
         self.hello_messages = hello_messages  # () -> list of dicts sent when a phone connects
@@ -164,10 +166,20 @@ class RemoteAgent:
         name = str(m.get("device") or "Phone")[:60]
         if not sid:
             return
-        if not token or not self.is_paired(token):
-            self.log(f"remote: refused {name} (not paired)")
+        if not token:
             await self._send_relay({"t": "auth_fail", "reason": "not_paired", "to": sid})
             return
+        if not self.is_paired(token):
+            # a new phone (e.g. the web app on an iPhone): ask the person at the PC, as at home
+            reason = "not_paired"
+            if self.approve is not None:
+                async def waiting():
+                    await self._send_relay({"t": "pair_wait", "timeout": 60, "to": sid})
+                reason = await self.approve(token, name, waiting)
+            if reason:
+                self.log(f"remote: refused {name} ({reason})")
+                await self._send_relay({"t": "auth_fail", "reason": reason, "to": sid})
+                return
         if len(self.peers) >= MAX_PEERS:
             await self._send_relay({"t": "auth_fail", "reason": "busy", "to": sid})
             return

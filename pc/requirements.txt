@@ -9,4 +9,5 @@ mss
 pillow
 aiortc
 soundcard
+qrcode
 numpy

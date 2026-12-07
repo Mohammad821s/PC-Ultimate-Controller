@@ -50,3 +50,7 @@ echo "  System Settings > Privacy & Security > Accessibility > + and add:"
 echo "  $REAL_PY"
 echo "(Press Cmd+Shift+G in the file window and paste that path.)"
 open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" || true
+echo
+echo "To connect a phone (iPhone or Android), scan the QR code that opens now."
+echo "You can show it again any time with:  bash phone_link.sh"
+"$HERE/.venv/bin/python" "$HERE/server.py" --phone-link || true
