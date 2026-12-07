@@ -151,22 +151,30 @@ private object CharKeys {
 private enum class ModState { Off, Held, Once, Locked }
 
 /**
- * Ctrl, Alt, Shift and Win/Command behave like sticky keys:
- * hold one while pressing another key, or tap it once for the next key only, or tap twice to lock it.
- * A modifier the phone shows as on is really held down on the PC.
+ * Ctrl, Alt, Shift and Win/Command:
+ * - hold one while pressing another key (with a second finger), like a real keyboard;
+ * - tap it once and it applies to the next key only; tap twice to lock it on, once more to unlock.
+ * A modifier is pressed on the PC only together with the next key, so tapping one alone does nothing
+ * there (a lone Alt would otherwise jump to the menu bar). On Windows a single tap of Win opens the Start menu as on a real keyboard;
+ * tap it twice to lock it for the next keys.
  */
 private object Mods {
     val names = listOf("ctrl", "alt", "shift", "meta")
     private val state = mutableStateMapOf<String, ModState>()
     private val used = mutableSetOf<String>()
     private val unlocking = mutableSetOf<String>()
+    private val onPc = mutableSetOf<String>()
+    private var lastWinTap = 0L
 
     fun get(n: String): ModState = state[n] ?: ModState.Off
     fun anyOn() = names.any { get(it) != ModState.Off }
 
+    private fun down(n: String) { if (onPc.add(n)) PcClient.keyDown(n) }
+    private fun up(n: String) { if (onPc.remove(n)) PcClient.keyUp(n) }
+
     fun press(n: String) {
         when (get(n)) {
-            ModState.Off -> { PcClient.keyDown(n); state[n] = ModState.Held; used.remove(n) }
+            ModState.Off -> { state[n] = ModState.Held; used.remove(n) }
             ModState.Once -> state[n] = ModState.Locked
             ModState.Locked -> unlocking.add(n)
             ModState.Held -> {}
@@ -175,30 +183,49 @@ private object Mods {
 
     fun release(n: String) {
         when (get(n)) {
-            ModState.Held -> if (n in used) off(n) else state[n] = ModState.Once
-            ModState.Locked -> if (unlocking.remove(n)) off(n)
+            ModState.Held -> {
+                up(n)
+                state[n] = when {
+                    n in used -> ModState.Off
+                    n == "meta" && !isMac() -> {
+                        // a lone tap opens the Start menu; a second quick tap closes it again and locks Win
+                        PcClient.keyDown(n); PcClient.keyUp(n)
+                        val now = System.currentTimeMillis()
+                        val double = now - lastWinTap < 400
+                        lastWinTap = if (double) 0L else now
+                        if (double) ModState.Locked else ModState.Off
+                    }
+                    else -> ModState.Once
+                }
+                used.remove(n)
+            }
+            ModState.Locked -> if (unlocking.remove(n)) { up(n); state[n] = ModState.Off }
             else -> {}
         }
+    }
+
+    /** A normal key is about to go down: press the held, tapped and locked modifiers with it. */
+    fun beforeKey() {
+        for (n in names) if (get(n) != ModState.Off) down(n)
     }
 
     /** A normal key went down and up: one-shot modifiers end here. */
     fun afterKey() {
         for (n in names) when (get(n)) {
             ModState.Held -> used.add(n)
-            ModState.Once -> off(n)
+            ModState.Once -> { up(n); state[n] = ModState.Off }
             else -> {}
         }
     }
 
-    private fun off(n: String) { PcClient.keyUp(n); state[n] = ModState.Off; used.remove(n); unlocking.remove(n) }
-
     fun reset() {
-        for (n in names) if (get(n) != ModState.Off) off(n)
+        for (n in names) { up(n); state[n] = ModState.Off }
+        used.clear(); unlocking.clear()
         PcClient.releaseAll()
     }
 }
 
-private fun pressKey(name: String) = PcClient.keyDown(name)
+private fun pressKey(name: String) { Mods.beforeKey(); PcClient.keyDown(name) }
 private fun releaseKey(name: String) { PcClient.keyUp(name); Mods.afterKey() }
 
 // ==================================================================== shortcuts
@@ -257,6 +284,16 @@ private object CustomCombos {
 }
 
 private fun isMac() = PcState.pcOs == "mac"
+
+/** The PC's keyboard language after the last switch, e.g. "EN", or a plain label before the first one. */
+private fun langLabel(short: Boolean = false): String {
+    val l = PcState.pcLang
+    return when {
+        l.isNotBlank() -> if (short) l else "Language: $l"
+        short -> "Lang"
+        else -> "Language"
+    }
+}
 
 private fun modLabel(n: String): String = if (isMac()) when (n) {
     "ctrl" -> "control"; "alt" -> "option"; "shift" -> "shift"; else -> "⌘ cmd"
@@ -522,6 +559,7 @@ private fun ShortcutStrip() {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Pill(langLabel(), selected = false, description = "Switch the PC's keyboard language") { PcClient.switchLanguage() }
         for (c in list) {
             Pill(
                 c.label, description = "${c.label}, ${comboText(c.keys)}",
@@ -603,6 +641,7 @@ private fun TypePanel() {
         if (Mods.anyOn() && added.isNotEmpty()) {
             for (c in added) {
                 val ks = CharKeys.forChar(c) ?: continue
+                Mods.beforeKey()
                 PcClient.combo(ks)
                 Mods.afterKey()
             }
@@ -713,7 +752,12 @@ private fun FullKeyboard(arabic: Boolean) {
             ModKey("ctrl", 1.3f, height = h, textSize = 11.5f)
             ModKey(if (isMac()) "alt" else "meta", 1.3f, height = h, textSize = 11.5f)
             ModKey(if (isMac()) "meta" else "alt", 1.3f, height = h, textSize = 11.5f)
-            NormalKey(k("space", ""), weight = 4.6f, height = h)
+            Keycap(
+                langLabel(short = true), Modifier.weight(1.2f), height = h, textSize = 11.5f,
+                description = "Switch the PC's keyboard language",
+                onDown = { PcClient.switchLanguage() }, onUp = {}
+            )
+            NormalKey(k("space", ""), weight = 3.4f, height = h)
             NormalKey(k("left", "←"), height = h)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth()) { NormalKey(k("up", "↑"), height = (h - 2.dp) / 2, textSize = 11f) }

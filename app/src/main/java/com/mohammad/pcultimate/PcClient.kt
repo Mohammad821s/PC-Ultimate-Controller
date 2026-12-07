@@ -112,6 +112,8 @@ object PcState {
     var pcVersion by mutableStateOf("")
     /** "windows" or "mac": the keyboard shows the matching keys and shortcuts. */
     var pcOs by mutableStateOf("windows")
+    /** Short name of the PC's keyboard language after the last switch from the phone, e.g. "EN". */
+    var pcLang by mutableStateOf("")
     var media by mutableStateOf<MediaState?>(null)
     var volume by mutableStateOf<Float?>(null)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList())
@@ -367,6 +369,7 @@ object PcClient {
                 }
                 main.post { PcState.browsers = items }
             }
+            "lang" -> { val l = j.optString("name"); main.post { PcState.pcLang = l } }
             "saved" -> { val id = j.optString("id"); main.post { PcState.lastSavedId = id } }
         }
     }
@@ -414,6 +417,8 @@ object PcClient {
     /** Presses the keys together and lets go, like Ctrl+C. */
     fun combo(keys: List<String>) = send(JSONObject().put("t", "combo").put("k", JSONArray(keys)), false)
     fun releaseAll() = send(JSONObject().put("t", "release_all"), false)
+    /** Next keyboard language on the PC (Windows ignores a simulated Win+Space). */
+    fun switchLanguage() = send(JSONObject().put("t", "lang"), false)
     fun media(action: String) = send(JSONObject().put("t", "media").put("a", action))
     fun shortcut(id: String) = send(JSONObject().put("t", "shortcut").put("id", id))
     fun setVolume(v: Float) = send(JSONObject().put("t", "volume").put("v", v.toDouble()), false)

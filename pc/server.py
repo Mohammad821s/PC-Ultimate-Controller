@@ -431,6 +431,47 @@ def key_combo(mod_vk, vk):
     kb(mod_vk, 0, 2, 0)
 
 
+WM_INPUTLANGCHANGEREQUEST, HKL_NEXT = 0x0050, 1
+
+
+def current_language():
+    """Short name of the keyboard language of the window in front, like EN or AR."""
+    if IS_MAC or not _user32:
+        return ""
+    try:
+        u, k = _user32, ctypes.windll.kernel32
+        u.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.c_void_p)
+        u.GetWindowThreadProcessId.restype = wintypes.DWORD
+        u.GetKeyboardLayout.argtypes = (wintypes.DWORD,)
+        u.GetKeyboardLayout.restype = ctypes.c_void_p
+        hkl = u.GetKeyboardLayout(u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)) or 0
+        buf = ctypes.create_unicode_buffer(85)
+        k.LCIDToLocaleName(wintypes.DWORD(hkl & 0xFFFF), buf, 85, 0)
+        return buf.value.split("-")[0].upper()
+    except Exception as e:
+        log(f"language read failed: {e!r}")
+        return ""
+
+
+def switch_language():
+    """Next keyboard language, like Win+Space. Windows ignores a simulated Win+Space,
+    so the window in front is asked to change its language directly."""
+    if IS_MAC:
+        KEYBOARD.combo(["ctrl", "space"])
+        return ""
+    before = current_language()
+    target = _user32.GetForegroundWindow()
+    if target:
+        _user32.PostMessageW(target, WM_INPUTLANGCHANGEREQUEST, 0, HKL_NEXT)
+    for _ in range(10):
+        time.sleep(0.05)
+        now = current_language()
+        if now != before:
+            break
+    log(f"language {before} -> {now}")
+    return now
+
+
 def window_title(hwnd):
     buf = ctypes.create_unicode_buffer(256)
     _user32.GetWindowTextW(hwnd, buf, 256)
@@ -760,6 +801,8 @@ async def handle(msg):
         await loop.run_in_executor(None, KEYBOARD.combo, list(msg.get("k") or []))
     elif t == "release_all":
         KEYBOARD.release_all()
+    elif t == "lang":
+        return {"t": "lang", "name": await loop.run_in_executor(None, switch_language)}
     elif t == "text":
         type_text(msg.get("s", ""))
     elif t == "media":
