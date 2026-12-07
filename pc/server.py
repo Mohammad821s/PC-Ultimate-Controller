@@ -1274,6 +1274,7 @@ def write_phone_page(open_it=True):
         return ""
     qr = ""
     try:
+        sys.path.append(os.path.join(HERE, "vendor"))  # bundled copy, used when qrcode isn't installed
         import qrcode
         import qrcode.image.svg
         img = qrcode.make(link, image_factory=qrcode.image.svg.SvgPathFillImage, box_size=12, border=2)
@@ -1293,7 +1294,7 @@ a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
 </style>
 <main><h1>Connect your phone</h1>
 <p>Scan this with the phone's camera. It works on iPhone and Android, at home or on any other network.</p>
-<div class="qr">{qr}</div>
+{f'<div class="qr">{qr}</div>' if qr else ''}
 <ol><li>Open the link that appears.</li>
 <li>iPhone: tap Share, then Add to Home Screen. Android: menu, then Add to Home screen.</li>
 <li>Open it from the home screen and allow the phone in the box that appears on this computer.</li></ol>
