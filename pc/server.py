@@ -25,9 +25,12 @@ PORT = 8765
 DISCOVERY_PORT = 8766
 INPUT_PORT = 8767  # fast UDP channel for pointer movement
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(HERE, "config.json")
+import paths  # noqa: E402
+
+MIGRATED_FROM = paths.migrate_legacy()
+CONFIG_PATH = os.path.join(paths.DATA, "config.json")
 CREATE_NO_WINDOW = 0x08000000
-LOG_PATH = os.path.join(HERE, "server.log")
+LOG_PATH = os.path.join(paths.DATA, "server.log")
 
 
 def log(msg):
@@ -1281,7 +1284,7 @@ def write_phone_page(open_it=True):
         qr = img.to_string(encoding="unicode")
     except Exception as e:
         log(f"QR code unavailable: {e!r}")
-    page = os.path.join(HERE, "phone_link.html")
+    page = os.path.join(paths.DATA, "phone_link.html")
     with open(page, "w", encoding="utf-8") as f:
         f.write(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1515,7 +1518,7 @@ class Discovery(asyncio.DatagramProtocol):
             self.transport.sendto(reply, addr)
 
 
-PID_PATH = os.path.join(HERE, "server.pid")
+PID_PATH = os.path.join(paths.DATA, "server.pid")
 
 
 def replace_old_instance():
@@ -1538,9 +1541,47 @@ def replace_old_instance():
         f.write(str(os.getpid()))
 
 
+def mac_app_setup():
+    """The installed Mac app: start at every login, and ask once for the Accessibility permission
+    it needs to move the pointer and type."""
+    if not (IS_MAC and paths.FROZEN):
+        return
+    try:
+        label = "com.mohammad.pcultimate"
+        plist = os.path.expanduser(f"~/Library/LaunchAgents/{label}.plist")
+        body = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>{label}</string>
+<key>ProgramArguments</key><array><string>{sys.executable}</string></array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+</dict></plist>
+"""
+        old = open(plist, encoding="utf-8").read() if os.path.exists(plist) else ""
+        if old != body:
+            os.makedirs(os.path.dirname(plist), exist_ok=True)
+            with open(plist, "w", encoding="utf-8") as f:
+                f.write(body)
+            log("login item written")
+    except Exception as e:
+        log(f"login item failed: {e!r}")
+    try:
+        from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+        if not AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}):
+            log("asked for the Accessibility permission")
+    except Exception as e:
+        log(f"accessibility check failed: {e!r}")
+
+
 async def main():
     replace_old_instance()
     log("server started")
+    if MIGRATED_FROM:
+        log(f"settings brought over from {MIGRATED_FROM}")
+    mac_app_setup()
+    if IS_MAC and paths.FROZEN and not NEW_PIN and os.environ.get("XPC_SERVICE_NAME") != "com.mohammad.pcultimate":
+        write_phone_page()  # opened from Applications by hand: show the phone QR code again
     loop = asyncio.get_running_loop()
     try:
         await loop.create_datagram_endpoint(Discovery, local_addr=("0.0.0.0", DISCOVERY_PORT))

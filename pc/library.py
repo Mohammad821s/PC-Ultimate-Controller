@@ -13,8 +13,10 @@ import uuid
 
 IS_MAC = sys.platform == "darwin"
 HERE = os.path.dirname(os.path.abspath(__file__))
-ICON_DIR = os.path.join(HERE, "icons")
-ICON_SCRIPT = os.path.join(HERE, "icon.ps1")
+import paths  # noqa: E402
+
+ICON_DIR = os.path.join(paths.DATA, "icons")
+ICON_SCRIPT = os.path.join(paths.DATA, "icon.ps1")
 CREATE_NO_WINDOW = 0x08000000
 os.makedirs(ICON_DIR, exist_ok=True)
 

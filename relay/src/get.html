@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E1116">
+<link rel="icon" href="/app/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<title>Get PC Ultimate Controller</title>
+<style>
+:root{--bg:#0E1116;--surface:#171B22;--high:#1F2530;--on:#E9EDF3;--on-var:#9AA4B5;--accent:#2F6BEB}
+@media (prefers-color-scheme: light){:root{--bg:#F3F5F8;--surface:#fff;--high:#EEF1F5;--on:#121821;--on-var:#5B6576}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 "Inter",system-ui,sans-serif;
+  padding:max(32px,env(safe-area-inset-top)) 20px 48px}
+main{max-width:560px;margin:0 auto}
+.logo{width:56px;height:56px;border-radius:14px;display:block;margin-bottom:20px}
+h1{font:800 30px/1.15 "Manrope",system-ui,sans-serif;letter-spacing:-.5px;margin:0 0 10px}
+.lead{color:var(--on-var);margin:0 0 28px;max-width:46ch}
+.dl{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:var(--surface);
+  color:inherit;text-decoration:none;margin-bottom:10px;border:1px solid transparent}
+.dl:active{transform:scale(.99)}
+.dl.main{background:var(--accent);color:#fff}
+.dl b{display:block;font-weight:600}
+.dl span{display:block;font-size:13.5px;opacity:.75}
+.dl .arrow{margin-left:auto;font-size:20px;opacity:.8}
+h2{font:700 18px/1.3 "Manrope",system-ui,sans-serif;margin:34px 0 10px}
+ol{margin:0;padding-left:1.2rem;color:var(--on-var)}
+ol li{margin:6px 0}
+.note{font-size:14px;color:var(--on-var);background:var(--high);border-radius:12px;padding:12px 14px;margin-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/app/icon-180.png" alt="">
+  <h1>Control your computer from your phone</h1>
+  <p class="lead">Install the small app on your computer, then connect your phone with a QR code. Works at home and on any other network.</p>
+
+  <div id="list"></div>
+
+  <section data-for="windows">
+    <h2>On Windows</h2>
+    <ol>
+      <li>Open <b>PC-Controller-Setup.exe</b> and follow the steps. Windows asks for permission once.</li>
+      <li>If Windows shows "Windows protected your PC", choose More info, then Run anyway.</li>
+      <li>A page with a QR code opens at the end. Scan it with your phone.</li>
+    </ol>
+  </section>
+  <section data-for="mac">
+    <h2>On a Mac</h2>
+    <ol>
+      <li>Open the disk image and drag PC Controller into Applications.</li>
+      <li>Open it. If macOS says it can't check it, go to System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
+      <li>Allow it under Accessibility when asked, so it can move the pointer and type.</li>
+      <li>A page with a QR code opens. Scan it with your phone. Open the app again any time to see the code.</li>
+    </ol>
+    <p class="note">Not sure which Mac you have? Apple menu, then About This Mac. If Chip says Apple, take the Apple chip version.</p>
+  </section>
+  <section data-for="phone">
+    <h2>On your phone</h2>
+    <ol>
+      <li>Install the app on your computer first: open this page there.</li>
+      <li>Scan the QR code it shows. iPhone: tap Share, then Add to Home Screen.</li>
+      <li>Android can also use the full app, with a widget and a floating touchpad.</li>
+    </ol>
+  </section>
+</main>
+<script>
+const R = "https://github.com/Mohammad821s/PC-Ultimate-Controller/releases/latest/download/";
+const ua = navigator.userAgent;
+const os = /iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : /Mac/.test(ua) ? "mac" : "windows";
+const items = [
+  { os: "windows", file: "PC-Controller-Setup.exe", title: "Windows", sub: "Windows 10 or 11" },
+  { os: "mac", file: "PC-Controller-mac-arm64.dmg", title: "Mac with Apple chip", sub: "M1 and later" },
+  { os: "mac", file: "PC-Controller-mac-intel.dmg", title: "Mac with Intel", sub: "Older Macs" },
+  { os: "android", file: "PC-Ultimate-Controller.apk", title: "Android app", sub: "Optional, for Android phones" },
+];
+const list = document.getElementById("list");
+const mine = os === "ios" ? [] : items.filter(i => i.os === os);
+const rest = items.filter(i => !mine.includes(i));
+[...mine, ...rest].forEach((i, n) => {
+  const a = document.createElement("a");
+  a.className = "dl" + (n === 0 && mine.length ? " main" : "");
+  a.href = R + i.file;
+  a.innerHTML = `<div><b></b><span></span></div><div class="arrow" aria-hidden="true">↓</div>`;
+  a.querySelector("b").textContent = i.title;
+  a.querySelector("span").textContent = i.sub;
+  list.append(a);
+});
+// a computer sees its own steps; a phone sees what to do on the phone and on both kinds of computer
+const phone = os === "ios" || os === "android";
+document.querySelectorAll("section[data-for]").forEach(s => { s.hidden = phone ? false : s.dataset.for !== os });
+</script>
+</body>
+</html>

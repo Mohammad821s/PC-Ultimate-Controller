@@ -14,6 +14,14 @@ Control your Windows PC or Mac from your Android phone, over your home network.
 
 ## Download
 
+The easy way: open **https://puc-relay.erenjeager078.workers.dev/get** on the computer. It offers the right installer:
+
+- Windows: `PC-Controller-Setup.exe` (Python and everything it needs are inside; starts with Windows)
+- Mac: `PC-Controller-mac-arm64.dmg` (Apple chip) or `PC-Controller-mac-intel.dmg`
+- Any phone, iPhone included: scan the QR code the computer shows, then add the page to the home screen. Android can also use the full app below.
+
+Installing from source instead:
+
 - Phone app: [PC-Ultimate-Controller.apk](../../releases/latest/download/PC-Ultimate-Controller.apk)
 - PC server: [PC-Server.zip](../../releases/latest/download/PC-Server.zip)
 

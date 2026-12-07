@@ -12,6 +12,7 @@
 import { DurableObject } from "cloudflare:workers";
 import FLASH_HTML from "./flash.html";
 import APP_HTML from "./app.html";
+import GET_HTML from "./get.html";
 import ICON_180 from "./icon-180.bin";
 import ICON_512 from "./icon-512.bin";
 
@@ -43,6 +44,10 @@ export default {
       const r = await fetch(FW_URL, { cf: { cacheTtl: 300 } });
       if (!r.ok) return new Response("firmware not built yet", { status: 404 });
       return new Response(r.body, { headers: { "content-type": "application/octet-stream", "access-control-allow-origin": "*" } });
+    }
+    // download page: picks the installer for the visitor's computer
+    if (url.pathname === "/get" || url.pathname === "/get/") {
+      return new Response(GET_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
     }
     // the web app: touchpad and keyboard for any phone (iPhone included), connecting through this relay
     if (url.pathname === "/app" || url.pathname === "/app/") {

@@ -57,3 +57,93 @@ jobs:
           name: Build ${{ github.run_number }}
           make_latest: true
           files: out/*
+
+  # Windows installer: the server with Python and every library inside, one Next-Next-Finish setup
+  windows:
+    needs: build
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Packages
+        run: |
+          sed -i "s/^VERSION = \"dev\"/VERSION = \"${{ github.run_number }}\"/" server.py
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow -r requirements.txt
+          python packaging/make_icons.py
+      - name: App
+        run: >
+          pyinstaller --noconfirm --windowed --name "PC Controller" --icon packaging/app.ico
+          --exclude-module macos
+          --collect-all winrt --collect-all uiautomation --collect-submodules comtypes --collect-submodules pycaw
+          --collect-all aiortc --collect-all av --collect-all aioice --collect-all pylibsrtp --collect-all google_crc32c
+          --collect-data soundcard
+          server.py
+      - name: Installer
+        run: |
+          choco install innosetup -y --no-progress
+          cd packaging && "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DAppVersion=1.1.${{ github.run_number }}" setup.iss
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          files: out/PC-Controller-Setup.exe
+
+  # Mac app in a disk image, for Apple chips and for Intel Macs
+  mac:
+    needs: build
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: intel
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Packages
+        run: |
+          sed -i '' "s/^VERSION = \"dev\"/VERSION = \"${{ github.run_number }}\"/" server.py
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow pyobjc-framework-ApplicationServices -r requirements-mac.txt
+          python packaging/make_icons.py
+      - name: App
+        run: |
+          pyinstaller --noconfirm --windowed --name "PC Controller" --icon packaging/app.icns \
+            --osx-bundle-identifier com.mohammad.pcultimate \
+            --collect-all aiortc --collect-all av --collect-all aioice --collect-all pylibsrtp --collect-all google_crc32c \
+            server.py
+          python - <<'PY'
+          import plistlib
+          p = "dist/PC Controller.app/Contents/Info.plist"
+          d = plistlib.load(open(p, "rb"))
+          d["LSUIElement"] = True  # runs in the background, no Dock icon
+          d["CFBundleShortVersionString"] = "1.1.${{ github.run_number }}"
+          plistlib.dump(d, open(p, "wb"))
+          PY
+          codesign --force --deep --sign - "dist/PC Controller.app"
+      - name: Disk image
+        run: |
+          mkdir -p dmg ../out
+          cp -R "dist/PC Controller.app" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "PC Controller" -srcfolder dmg -ov -format UDZO "../out/PC-Controller-mac-${{ matrix.arch }}.dmg"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          files: out/PC-Controller-mac-${{ matrix.arch }}.dmg
