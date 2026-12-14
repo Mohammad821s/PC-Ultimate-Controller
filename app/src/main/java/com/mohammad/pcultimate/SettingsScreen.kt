@@ -79,6 +79,8 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             ConnectionSection()
 
+            BluetoothSection()
+
             Section("Theme") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("system" to "System", "light" to "Light", "dark" to "Dark", "black" to "Black").forEach { (key, label) ->

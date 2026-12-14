@@ -121,13 +121,18 @@ private fun Header(onSettings: () -> Unit, onConnect: () -> Unit, onScreen: () -
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                PcState.pcName.ifBlank { "PC Ultimate Controller" },
+                PcState.pcName.takeIf { PcState.connected || !BtHid.connected }?.ifBlank { null }
+                    ?: BtHid.hostName.takeIf { BtHid.connected } ?: PcState.pcName.ifBlank { "PC Ultimate Controller" },
                 style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(if (PcState.connected) Color(0xFF3FCF8E) else Color(0xFFE5534B)))
-                Text(PcState.status, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                if (!PcState.connected) {
+                val linked = PcState.connected || BtHid.connected
+                Box(Modifier.size(7.dp).clip(CircleShape).background(if (linked) Color(0xFF3FCF8E) else Color(0xFFE5534B)))
+                Text(
+                    if (BtHid.connected) "Bluetooth" + (if (PcState.connected) " + ${PcState.status}" else "") else PcState.status,
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+                )
+                if (!linked) {
                     Text(
                         "Connect", style = MaterialTheme.typography.labelMedium, color = cs.primary,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickableCompat(onConnect).padding(horizontal = 4.dp, vertical = 2.dp)

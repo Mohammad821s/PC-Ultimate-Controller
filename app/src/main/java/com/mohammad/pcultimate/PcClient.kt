@@ -402,24 +402,30 @@ object PcClient {
     }
 
     fun move(dx: Int, dy: Int) {
+        if (BtHid.active) { BtHid.move(dx, dy); return }
         if (!sendFast("m,$dx,$dy")) send(JSONObject().put("t", "move").put("dx", dx).put("dy", dy), false)
     }
     fun scroll(steps: Int) {
+        if (BtHid.active) { BtHid.scroll(steps); return }
         if (!sendFast("s,$steps")) send(JSONObject().put("t", "scroll").put("n", steps), false)
     }
     fun sendRaw(o: JSONObject) = send(o, queueIfOffline = false)
-    fun click(button: String) = send(JSONObject().put("t", "click").put("b", button))
-    fun key(k: String) = send(JSONObject().put("t", "key").put("k", k))
-    fun text(s: String) = send(JSONObject().put("t", "text").put("s", s))
+    fun click(button: String) = if (BtHid.active) BtHid.click(button) else send(JSONObject().put("t", "click").put("b", button))
+    fun key(k: String) = if (BtHid.active) BtHid.key(k) else send(JSONObject().put("t", "key").put("k", k))
+    fun text(s: String) = if (BtHid.active) BtHid.text(s) { keysForChar(it) } else send(JSONObject().put("t", "text").put("s", s))
     /** Key held down / let go, by name ("ctrl", "a", "f5", "left"...). Never queued: a late key is worse than none. */
-    fun keyDown(k: String) = send(JSONObject().put("t", "kdown").put("k", k), false)
-    fun keyUp(k: String) = send(JSONObject().put("t", "kup").put("k", k), false)
+    fun keyDown(k: String) = if (BtHid.active) BtHid.keyDown(k) else send(JSONObject().put("t", "kdown").put("k", k), false)
+    fun keyUp(k: String) = if (BtHid.active) BtHid.keyUp(k) else send(JSONObject().put("t", "kup").put("k", k), false)
     /** Presses the keys together and lets go, like Ctrl+C. */
-    fun combo(keys: List<String>) = send(JSONObject().put("t", "combo").put("k", JSONArray(keys)), false)
-    fun releaseAll() = send(JSONObject().put("t", "release_all"), false)
+    fun combo(keys: List<String>) = if (BtHid.active) BtHid.combo(keys) else send(JSONObject().put("t", "combo").put("k", JSONArray(keys)), false)
+    fun releaseAll() = if (BtHid.active) BtHid.releaseAll() else send(JSONObject().put("t", "release_all"), false)
     /** Next keyboard language on the PC (Windows ignores a simulated Win+Space). */
-    fun switchLanguage() = send(JSONObject().put("t", "lang"), false)
-    fun media(action: String) = send(JSONObject().put("t", "media").put("a", action))
+    fun switchLanguage() {
+        // over Bluetooth this is a real key press, so the system's own shortcut works
+        if (BtHid.active) BtHid.combo(if (KbLayout.mac()) listOf("ctrl", "space") else listOf("meta", "space"))
+        else send(JSONObject().put("t", "lang"), false)
+    }
+    fun media(action: String) = if (BtHid.active) BtHid.media(action) else send(JSONObject().put("t", "media").put("a", action))
     fun shortcut(id: String) = send(JSONObject().put("t", "shortcut").put("id", id))
     fun setVolume(v: Float) = send(JSONObject().put("t", "volume").put("v", v.toDouble()), false)
     fun requestApps(refresh: Boolean = false) = send(JSONObject().put("t", "list_apps").put("refresh", refresh))

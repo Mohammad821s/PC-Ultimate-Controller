@@ -146,6 +146,36 @@ private object CharKeys {
     fun forChar(c: Char): List<String>? = map[c] ?: map[c.lowercaseChar()]
 }
 
+/** The keys that type a character, for typing over Bluetooth. */
+internal fun keysForChar(c: Char): List<String>? = CharKeys.forChar(c)
+
+/**
+ * Which keyboard the app shows: Windows keys (Ctrl, Win, Alt) or Mac keys (control, option, command).
+ * "auto" follows the computer the app is connected to.
+ */
+internal object KbLayout {
+    var choice by mutableStateOf("auto")
+        private set
+    private var loaded = false
+
+    fun load(c: Context) {
+        if (loaded) return
+        loaded = true
+        choice = c.getSharedPreferences("pc", Context.MODE_PRIVATE).getString("kb_layout", "auto") ?: "auto"
+    }
+
+    fun set(c: Context, v: String) {
+        choice = v
+        c.getSharedPreferences("pc", Context.MODE_PRIVATE).edit().putString("kb_layout", v).apply()
+    }
+
+    fun mac(): Boolean = when (choice) {
+        "mac" -> true
+        "windows" -> false
+        else -> PcState.pcOs == "mac"
+    }
+}
+
 // ==================================================================== modifiers
 
 private enum class ModState { Off, Held, Once, Locked }
@@ -283,7 +313,7 @@ private object CustomCombos {
     fun remove(c: Context, combo: Combo) { items.remove(combo); store(c) }
 }
 
-private fun isMac() = PcState.pcOs == "mac"
+private fun isMac() = KbLayout.mac()
 
 /** The PC's keyboard language after the last switch, e.g. "EN", or a plain label before the first one. */
 private fun langLabel(short: Boolean = false): String {
@@ -456,12 +486,17 @@ private fun RowScope.NormalKey(def: KeyDef, weight: Float = 1f, showArabic: Bool
 }
 
 @Composable
-private fun RowScope.ModKey(name: String, weight: Float, height: Dp = 46.dp, textSize: Float = 13f) {
+private fun RowScope.ModKey(name: String, weight: Float, height: Dp = 46.dp, textSize: Float = 13f,
+                            label: String = modLabel(name), sub: String? = null) {
     Keycap(
-        modLabel(name), Modifier.weight(weight), height = height, led = ledFor(name), textSize = textSize,
+        label, Modifier.weight(weight), height = height, led = ledFor(name), textSize = textSize, sub = sub,
         description = modLabel(name), onDown = { Mods.press(name) }, onUp = { Mods.release(name) }
     )
 }
+
+/** Mac keycaps: the symbol big, the name small, as printed on Apple keyboards. */
+private fun macSymbol(n: String) = when (n) { "ctrl" -> "⌃"; "alt" -> "⌥"; "shift" -> "⇧"; else -> "⌘" }
+private fun macName(n: String) = when (n) { "ctrl" -> "control"; "alt" -> "option"; "shift" -> "shift"; else -> "command" }
 
 // ==================================================================== the sheet
 
@@ -475,6 +510,7 @@ internal fun KeyboardSheet(onDismiss: () -> Unit) {
     var arabic by remember { mutableStateOf(prefs.getBoolean("kb_arabic", false)) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     CustomCombos.load(ctx)
+    KbLayout.load(ctx)
     // nothing may stay held on the PC once the keyboard is gone
     DisposableEffect(Unit) { onDispose { Mods.reset() } }
 
@@ -484,9 +520,13 @@ internal fun KeyboardSheet(onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ModeSwitch(mode) { mode = it; prefs.edit().putString("kb_mode", it).apply() }
+                ModeSwitch(listOf("type" to "Type", "keys" to "Keys"), mode) { mode = it; prefs.edit().putString("kb_mode", it).apply() }
                 Spacer(Modifier.weight(1f))
                 if (mode == "keys") {
+                    ModeSwitch(listOf("windows" to "Windows", "mac" to "macOS"), if (isMac()) "mac" else "windows", small = true) {
+                        Mods.reset(); KbLayout.set(ctx, it)
+                    }
+                    Spacer(Modifier.width(8.dp))
                     Pill(if (arabic) "عربي" else "ع", selected = arabic, description = "Show Arabic letters on keys") {
                         arabic = !arabic; prefs.edit().putBoolean("kb_arabic", arabic).apply()
                     }
@@ -499,20 +539,20 @@ internal fun KeyboardSheet(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ModeSwitch(mode: String, onChange: (String) -> Unit) {
+private fun ModeSwitch(options: List<Pair<String, String>>, mode: String, small: Boolean = false, onChange: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
         Modifier.clip(RoundedCornerShape(14.dp)).background(cs.surfaceContainerHigh).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        for ((id, label) in listOf("type" to "Type", "keys" to "Keys")) {
+        for ((id, label) in options) {
             val on = id == mode
             Box(
                 Modifier.clip(RoundedCornerShape(11.dp))
                     .background(if (on) cs.surface else Color.Transparent)
                     .combinedClickableCompat { onChange(id) }
                     .semantics { role = Role.Tab }
-                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .padding(horizontal = if (small) 10.dp else 18.dp, vertical = 8.dp)
             ) {
                 Text(
                     label,
@@ -720,7 +760,7 @@ private fun FullKeyboard(arabic: Boolean) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
-            for (d in FnRow) {
+            for (d in if (isMac()) FnRow.filter { it.name != "printscreen" && it.name != "insert" } else FnRow) {
                 Keycap(
                     d.label, Modifier.width(if (d.label.length > 3) 52.dp else 44.dp), height = 36.dp, repeat = true, tapOnly = true,
                     textSize = 12f, description = d.name, onDown = { pressKey(d.name) }, onUp = { releaseKey(d.name) }
@@ -729,35 +769,51 @@ private fun FullKeyboard(arabic: Boolean) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (d in KeyRow1) NormalKey(d, showArabic = arabic, height = h)
-            NormalKey(k("backspace", "⌫"), weight = 1.6f, height = h, textSize = 16f)
+            NormalKey(k("backspace", if (isMac()) "delete" else "⌫"), weight = 1.6f, height = h, textSize = if (isMac()) 11.5f else 16f)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            NormalKey(k("tab", "Tab"), weight = 1.4f, height = h, textSize = 12f)
+            NormalKey(k("tab", if (isMac()) "tab" else "Tab"), weight = 1.4f, height = h, textSize = 12f)
             for (d in KeyRow2) NormalKey(d, showArabic = arabic, height = h)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             Keycap(
-                "Caps", Modifier.weight(1.7f), height = h, textSize = 12f, description = "caps lock",
+                if (isMac()) "caps" else "Caps", Modifier.weight(1.7f), height = h, textSize = 12f, description = "caps lock",
                 onDown = { pressKey("caps") }, onUp = { releaseKey("caps") }
             )
             for (d in KeyRow3) NormalKey(d, showArabic = arabic, height = h)
-            NormalKey(k("enter", "Enter"), weight = 1.9f, height = h, textSize = 12f, accent = true)
+            NormalKey(k("enter", if (isMac()) "return" else "Enter"), weight = 1.9f, height = h, textSize = 12f, accent = true)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            ModKey("shift", 2.2f, height = h, textSize = 12f)
+            val shiftLabel = if (isMac()) "⇧ shift" else modLabel("shift")
+            ModKey("shift", 2.2f, height = h, textSize = 12f, label = shiftLabel)
             for (d in KeyRow4) NormalKey(d, showArabic = arabic, height = h)
-            ModKey("shift", 2.2f, height = h, textSize = 12f)
+            ModKey("shift", 2.2f, height = h, textSize = 12f, label = shiftLabel)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
-            ModKey("ctrl", 1.3f, height = h, textSize = 11.5f)
-            ModKey(if (isMac()) "alt" else "meta", 1.3f, height = h, textSize = 11.5f)
-            ModKey(if (isMac()) "meta" else "alt", 1.3f, height = h, textSize = 11.5f)
-            Keycap(
-                langLabel(short = true), Modifier.weight(1.2f), height = h, textSize = 11.5f,
-                description = "Switch the PC's keyboard language",
-                onDown = { PcClient.switchLanguage() }, onUp = {}
-            )
-            NormalKey(k("space", ""), weight = 3.4f, height = h)
+            if (isMac()) {
+                // Apple order: globe (language), control, option, command, space, command, option
+                Keycap(
+                    "🌐", Modifier.weight(1f), height = h, textSize = 14f, sub = PcState.pcLang.ifBlank { null },
+                    description = "Switch the keyboard language",
+                    onDown = { PcClient.switchLanguage() }, onUp = {}
+                )
+                for (n in listOf("ctrl", "alt", "meta")) {
+                    ModKey(n, if (n == "meta") 1.4f else 1.1f, height = h, textSize = 16f, label = macSymbol(n), sub = macName(n))
+                }
+                NormalKey(k("space", ""), weight = 2.6f, height = h)
+                ModKey("meta", 1.4f, height = h, textSize = 16f, label = macSymbol("meta"), sub = macName("meta"))
+                ModKey("alt", 1.1f, height = h, textSize = 16f, label = macSymbol("alt"), sub = macName("alt"))
+            } else {
+                ModKey("ctrl", 1.3f, height = h, textSize = 11.5f)
+                ModKey("meta", 1.3f, height = h, textSize = 11.5f)
+                ModKey("alt", 1.3f, height = h, textSize = 11.5f)
+                Keycap(
+                    langLabel(short = true), Modifier.weight(1.2f), height = h, textSize = 11.5f,
+                    description = "Switch the PC's keyboard language",
+                    onDown = { PcClient.switchLanguage() }, onUp = {}
+                )
+                NormalKey(k("space", ""), weight = 3.4f, height = h)
+            }
             NormalKey(k("left", "←"), height = h)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth()) { NormalKey(k("up", "↑"), height = (h - 2.dp) / 2, textSize = 11f) }
