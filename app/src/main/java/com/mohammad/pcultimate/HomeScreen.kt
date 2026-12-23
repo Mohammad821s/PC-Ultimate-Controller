@@ -99,15 +99,16 @@ fun HomeScreen(
         NowPlayingCard()
         ShortcutsRow(onAddShortcut, onEditShortcut)
         TouchpadPanel(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { showKeyboard = true },
                 modifier = Modifier.weight(1f).height(52.dp),
                 shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)
             ) {
                 Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp)); Text("Keyboard")
+                Spacer(Modifier.width(6.dp)); Text("Keyboard", maxLines = 1, softWrap = false)
             }
             Button(
                 onClick = {
@@ -118,8 +119,8 @@ fun HomeScreen(
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (MicState.on) cs.error else cs.surface,
-                    contentColor = if (MicState.on) cs.onError else cs.onSurface
+                    containerColor = if (MicState.on) androidx.compose.ui.graphics.Color(0xFFD93A3F) else cs.surface,
+                    contentColor = if (MicState.on) androidx.compose.ui.graphics.Color.White else cs.onSurface
                 )
             ) {
                 Icon(
@@ -130,11 +131,12 @@ fun HomeScreen(
             }
             Button(
                 onClick = onFloating,
-                modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(16.dp)
+                modifier = Modifier.weight(1.15f).height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp)
             ) {
                 Icon(painterResource(R.drawable.ic_pad), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp)); Text("Floating pad")
+                Spacer(Modifier.width(6.dp)); Text("Floating pad", maxLines = 1, softWrap = false)
             }
         }
     }

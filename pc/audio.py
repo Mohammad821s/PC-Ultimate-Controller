@@ -8,6 +8,8 @@ import sys
 import threading
 import time
 
+import mic as mic_cable
+
 RATE = 48000
 CHANNELS = 2
 FRAME = 960                      # 20 ms
@@ -32,7 +34,7 @@ def loopback_source(active, log=print):
         ctypes.windll.ole32.CoInitializeEx(None, 0)  # soundcard uses COM on this thread
     except Exception:
         pass
-    speaker = sc.default_speaker()
+    speaker = mic_cable.real_speaker()  # never the phone's own voice coming back
     mic = sc.get_microphone(id=str(speaker.name), include_loopback=True)
     log(f"audio: capturing {speaker.name}")
     with mic.recorder(samplerate=RATE, channels=CHANNELS, blocksize=FRAME) as rec:

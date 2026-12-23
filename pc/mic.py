@@ -61,7 +61,7 @@ def _default_mics():
     return ids
 
 
-def _set_default_mic(device_id, role):
+def _set_default_device(device_id, role):
     """Windows has no public call for this; IPolicyConfig is what its own sound settings use."""
     import comtypes
     from comtypes import COMMETHOD, GUID, HRESULT
@@ -83,6 +83,48 @@ def _cable_mic():
     return None
 
 
+def _hardware(name):
+    """'Headphones (HyperX Cloud Alpha Wireless)' -> 'hyperx cloud alpha wireless'"""
+    return name[name.find("(") + 1:].rstrip(") ").lower()
+
+
+def is_cable(name):
+    return "cable" in name.lower() and "vb-audio" in name.lower()
+
+
+def real_speaker():
+    """The default speaker, or a real one when the virtual cable has become the default."""
+    default = sc.default_speaker()
+    if not is_cable(default.name):
+        return default
+    others = [s for s in sc.all_speakers() if "vb-audio" not in s.name.lower()]
+    if not others:
+        return default
+    # the headset or device whose microphone is in use is the likeliest one to be listened to
+    mics = [m for m in sc.all_microphones() if not is_cable(m.name)]
+    try:
+        with open(SAVED, encoding="utf-8") as f:
+            ids = json.load(f)
+        mics.sort(key=lambda m: m.id not in ids)
+    except (OSError, ValueError):
+        pass
+    for m in mics[:1]:
+        for s in others:
+            if _hardware(s.name) == _hardware(m.name):
+                return s
+    return others[0]
+
+
+def _keep_speakers(log):
+    """Installing the cable can make it the default speaker too. Then PC sound is silent, gets mixed into
+    the phone's voice, and howls when the phone plays PC sound: move it back to a real speaker."""
+    speaker = real_speaker()
+    if is_cable(sc.default_speaker().name) and not is_cable(speaker.name):
+        for role in ROLES:
+            _set_default_device(speaker.id, role)
+        log(f"mic: PC sound moved back to {speaker.name}")
+
+
 def _restore(log):
     """Puts back the saved microphones, except where the person has picked another one meanwhile."""
     try:
@@ -94,7 +136,7 @@ def _restore(log):
     for role, old, now in zip(ROLES, previous, _default_mics()):
         if old and old != cable and now == cable:
             try:
-                _set_default_mic(old, role)
+                _set_default_device(old, role)
             except Exception as e:
                 log(f"mic: couldn't restore the microphone ({e!r})")
     os.remove(SAVED)
@@ -114,8 +156,9 @@ def acquire_default(log=print):
             if not os.path.exists(SAVED):
                 with open(SAVED, "w", encoding="utf-8") as f:
                     json.dump(_default_mics(), f)
+            _keep_speakers(log)
             for role in ROLES:
-                _set_default_mic(cable, role)
+                _set_default_device(cable, role)
             log("mic: the phone is the default microphone")
         except Exception as e:
             log(f"mic: couldn't change the default microphone ({e!r})")
