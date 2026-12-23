@@ -113,7 +113,7 @@ class VirtualCamera:
         don't, so without these permissions they couldn't open it and would never get a picture."""
         class Attributes(ctypes.Structure):
             _fields_ = [("length", ctypes.c_uint32), ("descriptor", ctypes.c_void_p), ("inherit", ctypes.c_int)]
-        a = ctypes.WinDLL("advapi32")
+        a = ctypes.WinDLL("advapi32", use_last_error=True)
         a.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
             ctypes.c_wchar_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
         sd = ctypes.c_void_p()
