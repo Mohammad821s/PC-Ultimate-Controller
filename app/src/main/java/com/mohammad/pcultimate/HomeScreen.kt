@@ -145,6 +145,10 @@ private fun Header(onSettings: () -> Unit, onConnect: () -> Unit, onScreen: () -
                 }
             }
         }
+        if (PcState.connected) {
+            PowerButton()
+            Spacer(Modifier.width(8.dp))
+        }
         IconTile(R.drawable.ic_screen, "Show PC screen", onClick = onScreen)
         Spacer(Modifier.width(8.dp))
         IconTile(R.drawable.ic_settings, "Settings", onClick = onSettings)

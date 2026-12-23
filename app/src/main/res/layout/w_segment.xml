@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated shape of a widget part. Widgets.kt puts the parts together and colors them. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_cell" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="0.42">
+    <ImageView android:id="@+id/w_shape" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layout_marginStart="1.5dp" android:layout_marginEnd="1.5dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+        android:src="@drawable/w_seg" android:scaleType="fitXY" android:importantForAccessibility="no" />
+</FrameLayout>

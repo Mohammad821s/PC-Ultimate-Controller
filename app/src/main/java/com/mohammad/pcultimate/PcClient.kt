@@ -97,6 +97,8 @@ object Prefs {
         (try { android.provider.Settings.Global.getString(c.contentResolver, "device_name") } catch (e: Exception) { null })
             ?.takeIf { it.isNotBlank() } ?: "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
     fun relay(c: Context): String = p(c).getString("relay", "") ?: ""
+    fun pcName(c: Context): String = p(c).getString("pcname", "") ?: ""
+    fun savePcName(c: Context, v: String) { p(c).edit().putString("pcname", v).apply() }
     fun roomId(c: Context): String = p(c).getString("rid", "") ?: ""
     fun saveRemote(c: Context, relay: String, rid: String) {
         p(c).edit().putString("relay", relay).putString("rid", rid).apply()
@@ -116,6 +118,8 @@ object PcState {
     var pcLang by mutableStateOf("")
     var media by mutableStateOf<MediaState?>(null)
     var volume by mutableStateOf<Float?>(null)
+    /** the PC app is new enough to shut the PC down from the phone */
+    var canPower by mutableStateOf(false)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList())
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
     var browsers by mutableStateOf<List<BrowserEntry>>(emptyList())
@@ -127,6 +131,7 @@ object PcClient {
         fun onStatus(connected: Boolean, text: String) {}
         fun onMedia(m: MediaState?) {}
         fun onShortcuts(items: List<Shortcut>) {}
+        fun onVolume(v: Float?) {}
     }
 
     /** Turns off Nagle's algorithm so every small message leaves immediately. */
@@ -180,6 +185,9 @@ object PcClient {
         if (appCtx != null) return
         appCtx = c.applicationContext
         loadShortcutCache()
+        // so widgets can name the PC and offer to turn it on before anything connects
+        PcWaker.load(c)
+        PcState.pcName = Prefs.pcName(c)
     }
 
     // ------------------------------------------------------------ shortcut cache (for widgets and offline use)
@@ -304,7 +312,9 @@ object PcClient {
                 val host = appCtx?.let { Prefs.host(it) } ?: ""
                 udpHandler.post { udpTarget = try { InetAddress.getByName(host) } catch (e: Exception) { null } }
                 val os = j.optString("os", "windows").ifBlank { "windows" }
-                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os }
+                val power = j.optBoolean("power")
+                appCtx?.let { Prefs.savePcName(it, name) }
+                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power }
                 val isRemote = j.optBoolean("remote")
                 if (!isRemote) {
                     val relay = j.optString("relay"); val rid = j.optString("rid")
@@ -341,10 +351,11 @@ object PcClient {
                 media = m
                 main.post { PcState.media = m; listeners.forEach { it.onMedia(m) } }
             }
+            "power" -> main.post { PcPower.onPcMessage(j) }
             "waker_state", "waker_link" -> appCtx?.let { PcWaker.onPcMessage(it, j) }
             "volume" -> {
                 val v = if (j.isNull("v")) null else j.optDouble("v").toFloat()
-                main.post { PcState.volume = v }
+                main.post { PcState.volume = v; listeners.forEach { it.onVolume(v) } }
             }
             "shortcuts" -> {
                 val arr = j.optJSONArray("items") ?: JSONArray()

@@ -9,25 +9,31 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * All three widget entries share one adaptive builder: whatever size a widget is resized to,
- * it picks the layout that fits (small, bar, medium, large) and fills it. Look and content are
- * per widget (WidgetStyle). The class names stay the same so widgets placed earlier keep working.
+ * All widget entries share one builder. WidgetPlanner decides what fits at the widget's exact
+ * size, this file turns that into views. The class names stay the same so widgets placed
+ * earlier keep working.
  */
 open class BaseWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
@@ -43,15 +49,47 @@ open class BaseWidget : AppWidgetProvider() {
 class PcWidget : BaseWidget()
 class WidgetSmall : BaseWidget()
 class WidgetLarge : BaseWidget()
+/** One button: shut down, or turn on while the PC is off (1 x 1) */
+class WidgetPower : BaseWidget()
+
+/** What the PC is doing, as the widgets show it. The preview passes its own. */
+data class WidgetPcState(
+    val connected: Boolean,
+    val canWake: Boolean,
+    val pcName: String,
+    val media: MediaState?,
+    val volume: Float?,
+    val micOn: Boolean,
+    val armed: String = "",
+    val going: String = "",
+    val shortcuts: List<Shortcut>,
+    /** Bluetooth alone still runs the player buttons */
+    val bluetooth: Boolean = false,
+) {
+    val live get() = connected || bluetooth
+}
 
 object Widgets {
-    private enum class Kind { SMALL, BAR, MEDIUM, LARGE }
-
-    private val providers = listOf(WidgetSmall::class.java, PcWidget::class.java, WidgetLarge::class.java)
+    val providers = listOf(PcWidget::class.java, WidgetSmall::class.java, WidgetLarge::class.java, WidgetPower::class.java)
 
     fun allIds(c: Context): List<Int> {
         val m = AppWidgetManager.getInstance(c)
         return providers.flatMap { m.getAppWidgetIds(ComponentName(c, it)).toList() }
+    }
+
+    fun nameOf(provider: String) = when {
+        provider.endsWith("WidgetSmall") -> "Now playing"
+        provider.endsWith("WidgetLarge") -> "Full remote"
+        provider.endsWith("WidgetPower") -> "PC power"
+        else -> "Player and shortcuts"
+    }
+
+    /** Size to preview a widget at before it is on the home screen. */
+    fun defaultSize(provider: String) = when {
+        provider.endsWith("WidgetSmall") -> SizeF(160f, 180f)
+        provider.endsWith("WidgetLarge") -> SizeF(340f, 310f)
+        provider.endsWith("WidgetPower") -> SizeF(80f, 90f)
+        else -> SizeF(340f, 180f)
     }
 
     fun updateAll(c: Context) {
@@ -60,247 +98,410 @@ object Widgets {
         allIds(c).forEach { update(c, m, it) }
     }
 
+    private val main = Handler(Looper.getMainLooper())
+    private var waiting = false
+
+    /** Several changes in a row (volume, connection) become one update. */
+    fun refreshSoon(c: Context) {
+        val app = c.applicationContext
+        main.post {
+            if (waiting) return@post
+            waiting = true
+            main.postDelayed({ waiting = false; updateAll(app) }, 120)
+        }
+    }
+
     fun update(c: Context, m: AppWidgetManager, id: Int) {
         PcClient.init(c)
-        val style = WidgetStyle.load(c, id)
-        val views = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // the launcher shows the biggest of these that fits the widget's current size
-                val sizes = listOf(
-                    SizeF(100f, 100f), SizeF(150f, 150f),
-                    SizeF(200f, 48f), SizeF(300f, 48f),
-                    SizeF(200f, 110f), SizeF(290f, 110f), SizeF(370f, 110f),
-                    SizeF(200f, 210f), SizeF(290f, 210f), SizeF(370f, 210f), SizeF(290f, 300f), SizeF(370f, 300f),
-                )
-                RemoteViews(sizes.associateWith { build(c, id, style, it.width, it.height) })
-            } else {
-                val o = m.getAppWidgetOptions(id)
-                val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250).toFloat()
-                val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).toFloat()
-                build(c, id, style, w, h)
+        try {
+            val style = WidgetStyle.load(c, id)
+            val state = live()
+            val sizes = sizesOf(m.getAppWidgetOptions(id))
+            val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                RemoteViews(sizes.associateWith { build(c, id, style, it.width, it.height, state) })
+            else sizes.first().let { build(c, id, style, it.width, it.height, state) }
+            m.updateAppWidget(id, views)
+        } catch (e: Exception) {
+            android.util.Log.e("PcWidget", "update $id", e)
+        }
+    }
+
+    /** The exact sizes the launcher uses (portrait and landscape), so nothing is cut or left empty. */
+    fun sizesOf(o: Bundle): List<SizeF> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            val exact = o.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                ?.filter { it.width > 0 && it.height > 0 }?.distinct()?.take(4)
+            if (!exact.isNullOrEmpty()) return exact
+        }
+        val minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+        val maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat()
+        val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat()
+        val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
+        if (minW > 0 && maxH > 0) return listOf(SizeF(minW, maxH), SizeF(max(minW, maxW), if (minH > 0) minH else maxH)).distinct()
+        // the launcher said nothing yet: a spread to pick from until it does
+        return listOf(SizeF(70f, 80f), SizeF(150f, 60f), SizeF(150f, 150f), SizeF(300f, 60f), SizeF(300f, 150f), SizeF(300f, 220f), SizeF(300f, 300f))
+    }
+
+    fun live() = WidgetPcState(PcClient.connected, PcWaker.linked, PcState.pcName, PcClient.media, PcState.volume,
+        MicState.on, PcPower.armed, PcPower.going, PcState.shortcuts, BtHid.active)
+
+    /** For the customize screen and the widget picker: real data where there is some, a sample where not. */
+    fun sample(c: Context): WidgetPcState {
+        PcClient.init(c)
+        val s = live()
+        return s.copy(connected = true, armed = "", going = "", volume = s.volume ?: 0.6f,
+            pcName = s.pcName.ifBlank { "Your PC" },
+            media = s.media ?: MediaState("Evening playlist", "Spotify", "", true, null),
+            shortcuts = s.shortcuts.ifEmpty { listOf("YouTube", "Netflix", "Games", "Files", "Browser").map { Shortcut(it, it, "app") } })
+    }
+
+    // ------------------------------------------------------------ what a tap does
+
+    private fun service(c: Context, id: Int, action: String, extra: String?): PendingIntent {
+        val i = PcService.intent(c, action, extra)
+        // the address makes each button's intent its own
+        i.data = Uri.parse("puc://widget/$id/$action/${Uri.encode(extra ?: "")}")
+        return PendingIntent.getForegroundService(c, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun activity(c: Context, id: Int, cls: Class<*>, what: String): PendingIntent {
+        val i = Intent(c, cls).setData(Uri.parse("puc://widget/$id/$what"))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun intentFor(c: Context, id: Int, s: WidgetStyle, st: WidgetPcState, key: String): PendingIntent {
+        if (key.startsWith("sc:")) return service(c, id, PcService.ACTION_SHORTCUT, key.drop(3))
+        fun media(a: String) = service(c, id, PcService.ACTION_MEDIA, a)
+        fun power(a: String) = service(c, id, PcService.ACTION_POWER, a + if (s.confirm) "" else "!")
+        return when (key) {
+            "back" -> media("left"); "prev" -> media("prev"); "play" -> media("playpause")
+            "next" -> media("next"); "fwd" -> media("right")
+            "mute", "voldown", "volup", "fullscreen" -> media(key)
+            "touchpad" -> service(c, id, PcService.ACTION_TOUCHPAD, null)
+            "screen" -> activity(c, id, StreamActivity::class.java, "screen")
+            "customize" -> activity(c, id, WidgetConfigActivity::class.java, "customize")
+            "power" -> when {
+                st.connected || st.going.isNotEmpty() || st.armed.isNotEmpty() -> power("shutdown")
+                st.canWake -> service(c, id, PcService.ACTION_WAKE, null)
+                else -> service(c, id, PcService.ACTION_START, null)
             }
-        } catch (e: Exception) { null } ?: return
-        m.updateAppWidget(id, views)
+            "restart", "sleep", "lock", "screen_off" -> power(key)
+            // Android lets a widget tap start the microphone only when it starts that service itself
+            "mic" -> when {
+                st.micOn -> service(c, id, PcService.ACTION_MIC_OFF, null)
+                MicService.allowed(c) -> PendingIntent.getForegroundService(c, 7, Intent(c, MicService::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                else -> activity(c, id, MainActivity::class.java, "app")
+            }
+            else -> activity(c, id, MainActivity::class.java, "app")
+        }
     }
-
-    private fun kindFor(w: Float, h: Float) = when {
-        h < 90 -> Kind.BAR
-        w < 180 -> Kind.SMALL
-        h < 200 -> Kind.MEDIUM
-        else -> Kind.LARGE
-    }
-
-    // ------------------------------------------------------------ intents
-
-    private fun pending(c: Context, code: Int, action: String, extra: String?): PendingIntent =
-        PendingIntent.getForegroundService(
-            c, code, PcService.intent(c, action, extra),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-    private fun openApp(c: Context, code: Int): PendingIntent = PendingIntent.getActivity(
-        c, code, Intent(c, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-    )
 
     // ------------------------------------------------------------ build
 
-    /** Same views the home screen gets, for the live preview in WidgetConfigActivity. */
-    fun preview(c: Context, s: WidgetStyle, wDp: Float, hDp: Float): RemoteViews = build(c, 0, s, wDp, hDp)
+    /** Same views the home screen gets, without the taps. */
+    fun preview(c: Context, s: WidgetStyle, wDp: Float, hDp: Float, st: WidgetPcState = sample(c)): RemoteViews =
+        build(c, 0, s, wDp, hDp, st, taps = false)
 
-    private fun build(c: Context, id: Int, s: WidgetStyle, wDp: Float, hDp: Float): RemoteViews {
-        val kind = kindFor(wDp, hDp)
-        val layout = when (kind) {
-            Kind.SMALL -> R.layout.widget_small
-            Kind.BAR -> R.layout.widget_bar
-            Kind.MEDIUM -> R.layout.widget_medium
-            Kind.LARGE -> R.layout.widget_large
-        }
-        val col = WidgetPalette.resolve(c, s)
-        val v = RemoteViews(c.packageName, layout)
+    fun plan(s: WidgetStyle, w: Float, h: Float, shortcuts: List<Shortcut>) = WidgetPlanner.plan(s, w, h, shortcuts.map { it.id })
+
+    private class Ctx(val c: Context, val id: Int, val s: WidgetStyle, val st: WidgetPcState, val col: WidgetColors, val taps: Boolean) {
         val d = c.resources.displayMetrics.density
-        val media = PcClient.media
-        val code = id * 100
-
-        // background (drawn, so any color, opacity and the album-art style work everywhere)
-        v.setImageViewBitmap(R.id.w_bg, background(c, col, media?.thumb, wDp, hDp, d))
-
-        // now playing
-        val artDp = when (kind) { Kind.LARGE -> 72; Kind.MEDIUM -> 52; Kind.SMALL -> 44; Kind.BAR -> 40 }
-        v.setImageViewBitmap(R.id.w_art, artBitmap(c, col, media?.thumb, (artDp * d).toInt()))
-        v.setOnClickPendingIntent(R.id.w_art, openApp(c, code + 99))
-        v.setTextViewText(R.id.w_title, media?.let { it.title.ifBlank { it.app } } ?: "Nothing playing")
-        v.setTextColor(R.id.w_title, col.text)
-        run {
-            val sub = if (media == null) "Play something on your PC"
-            else listOf(media.artist, media.app).filter { it.isNotBlank() }.joinToString(", ")
-            v.setTextViewText(R.id.w_artist, sub)
-            v.setTextColor(R.id.w_artist, col.muted)
+        fun click(v: RemoteViews, viewId: Int, key: String) {
+            if (taps) v.setOnClickPendingIntent(viewId, intentFor(c, id, s, st, key))
         }
+    }
 
-        val playIcon = if (media?.playing == true) R.drawable.ic_pause else R.drawable.ic_play
-        val px = { dp: Int -> (dp * d).toInt() }
+    private fun build(c: Context, id: Int, s: WidgetStyle, w: Float, h: Float, st: WidgetPcState, taps: Boolean = true): RemoteViews {
+        val art = st.media?.thumb
+        val x = Ctx(c, id, s, st, WidgetPalette.resolve(c, s, art != null), taps)
+        val plan = plan(s, w, h, st.shortcuts)
+        val v = RemoteViews(c.packageName, R.layout.w_root)
+        background(x, v, art, w, h)
+        val p = (plan.pad * x.d).toInt()
+        v.setViewPadding(R.id.w_col, p, p, p, p)
+        v.removeAllViews(R.id.w_col)
 
-        fun button(viewId: Int, icon: Int, sizeDp: Int, accent: Boolean, round: Boolean, action: String, extra: String?, n: Int) {
-            v.setImageViewBitmap(viewId, buttonBitmap(c, icon, px(sizeDp), if (accent) col.accent else col.tile,
-                if (accent) col.onAccent else col.text, round))
-            v.setOnClickPendingIntent(viewId, pending(c, code + n, action, extra))
-        }
-
-        when (kind) {
-            Kind.SMALL -> {
-                button(R.id.w_prev, R.drawable.ic_prev, 44, false, false, PcService.ACTION_MEDIA, "prev", 1)
-                button(R.id.w_play, playIcon, 52, true, false, PcService.ACTION_MEDIA, "playpause", 2)
-                button(R.id.w_next, R.drawable.ic_next, 44, false, false, PcService.ACTION_MEDIA, "next", 3)
-            }
-            Kind.BAR -> {
-                button(R.id.w_prev, R.drawable.ic_prev, 40, false, true, PcService.ACTION_MEDIA, "prev", 1)
-                button(R.id.w_play, playIcon, 40, true, true, PcService.ACTION_MEDIA, "playpause", 2)
-                button(R.id.w_next, R.drawable.ic_next, 40, false, true, PcService.ACTION_MEDIA, "next", 3)
-                if (s.showPad) button(R.id.w_pad, R.drawable.ic_pad, 40, false, true, PcService.ACTION_TOUCHPAD, null, 4)
-                else v.setViewVisibility(R.id.w_pad, View.GONE)
-            }
-            Kind.MEDIUM, Kind.LARGE -> {
-                button(R.id.w_play, playIcon, if (kind == Kind.LARGE) 56 else 46, true, true, PcService.ACTION_MEDIA, "playpause", 2)
-                if (s.showControls) {
-                    val h = if (kind == Kind.LARGE) 48 else 42
-                    button(R.id.w_back, R.drawable.ic_back10, h, false, false, PcService.ACTION_MEDIA, "left", 5)
-                    button(R.id.w_prev, R.drawable.ic_prev, h, false, false, PcService.ACTION_MEDIA, "prev", 1)
-                    button(R.id.w_play2, playIcon, h, true, false, PcService.ACTION_MEDIA, "playpause", 6)
-                    button(R.id.w_next, R.drawable.ic_next, h, false, false, PcService.ACTION_MEDIA, "next", 3)
-                    button(R.id.w_fwd, R.drawable.ic_fwd10, h, false, false, PcService.ACTION_MEDIA, "right", 7)
-                    // the big play button in the header is enough on the medium size
-                    if (kind == Kind.MEDIUM) v.setViewVisibility(R.id.w_play2, View.GONE)
-                } else v.setViewVisibility(R.id.w_row_ctl, View.GONE)
-
-                if (kind == Kind.LARGE) {
-                    if (s.showVolume) {
-                        // three wide pills filling the row
-                        val pw = px(((wDp - 32f) / 3f - 6f).toInt().coerceAtLeast(40))
-                        val ph = px(40)
-                        listOf(Triple(R.id.w_voldown, R.drawable.ic_vol_low, "voldown"),
-                            Triple(R.id.w_mute, R.drawable.ic_vol_off, "mute"),
-                            Triple(R.id.w_volup, R.drawable.ic_vol_high, "volup")).forEachIndexed { i, (vid, ic, a) ->
-                            v.setImageViewBitmap(vid, pillBitmap(c, ic, null, pw, ph, col.tile, col.text, col.text))
-                            v.setOnClickPendingIntent(vid, pending(c, code + 8 + i, PcService.ACTION_MEDIA, a))
-                        }
-                    } else v.setViewVisibility(R.id.w_row_vol, View.GONE)
+        if (plan.bar) {
+            val row = row(c, R.layout.w_row, plan.rows.first().height)
+            plan.rows.forEach { r ->
+                when (r) {
+                    is PlanRow.Player -> {
+                        val pv = player(x, r)
+                        // beside the buttons it takes the width they leave
+                        row.addView(R.id.w_row, RemoteViews(c.packageName, R.layout.w_side).apply {
+                            removeAllViews(R.id.w_side); addView(R.id.w_side, pv)
+                        })
+                    }
+                    is PlanRow.Cells -> {
+                        val n = r.cells.size
+                        val hasPlayer = plan.rows.size > 1
+                        val cw = if (hasPlayer) 50f else plan.innerW / n
+                        r.cells.forEach { row.addView(R.id.w_row, cell(x, it, cw, r.height, "line", fixed = hasPlayer)) }
+                    }
+                    else -> {}
                 }
-                shortcuts(c, v, s, col, kind == Kind.LARGE, wDp, hDp, code, px)
+            }
+            v.addView(R.id.w_col, row)
+            return v
+        }
+        plan.rows.forEach { r ->
+            when (r) {
+                is PlanRow.Player -> v.addView(R.id.w_col, player(x, r))
+                is PlanRow.Volume -> v.addView(R.id.w_col, volume(x, r, plan.innerW))
+                is PlanRow.Cells -> {
+                    val row = row(c, R.layout.w_row, r.height)
+                    val spans = r.cells.sumOf { it.span.toDouble() }.toFloat()
+                    r.cells.forEach { row.addView(R.id.w_row, cell(x, it, plan.innerW * it.span / spans, r.height, r.block)) }
+                    v.addView(R.id.w_col, row)
+                }
             }
         }
         return v
     }
 
-    private fun shortcuts(c: Context, v: RemoteViews, s: WidgetStyle, col: WidgetColors, large: Boolean,
-                          wDp: Float, hDp: Float, code: Int, px: (Int) -> Int) {
-        val row1 = listOf(R.id.w_sc1, R.id.w_sc2, R.id.w_sc3, R.id.w_sc4, R.id.w_sc5, R.id.w_sc6)
-        val row2 = listOf(R.id.w_sc7, R.id.w_sc8, R.id.w_sc9, R.id.w_sc10, R.id.w_sc11, R.id.w_sc12)
-        (row1 + row2).forEach { v.setViewVisibility(it, View.GONE) }
-        v.setViewVisibility(R.id.w_pad, View.GONE)
-        if (large) { v.setViewVisibility(R.id.w_pad2, View.GONE) }
+    private fun row(c: Context, layout: Int, height: Float) = RemoteViews(c.packageName, layout).apply {
+        removeAllViews(R.id.w_row)
+        height(this, R.id.w_row, height)
+    }
 
-        val all = PcState.shortcuts
-        val chosen = if (s.shortcutIds.isEmpty()) all else s.shortcutIds.mapNotNull { sid -> all.firstOrNull { it.id == sid } }
-        val items = if (s.showShortcuts) chosen else emptyList()
-        // about 60dp per column, at most 6 (the slots in a row)
-        val cols = ((wDp - 28f) / 60f).toInt().coerceIn(3, 5) + 1
-        // the touchpad is a wide bar under the shortcuts on large, and whenever there are no tiles
-        val padAsBar = s.showPad && (large || items.isEmpty())
-        val padAsTile = s.showPad && !padAsBar
-        val rows = if (large && items.size > cols && hDp >= 280f) 2 else 1
-        val capacity = cols * rows - (if (padAsTile) 1 else 0)
-        val shown = items.take(capacity)
-        val tile = px(if (large) 54 else 46)
-        val slots = row1.take(cols) + (if (rows == 2) row2.take(cols) else emptyList())
+    private fun height(v: RemoteViews, viewId: Int, dp: Float) {
+        // older Androids share the height by weight instead, which is close
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) v.setViewLayoutHeight(viewId, dp, TypedValue.COMPLEX_UNIT_DIP)
+    }
 
-        shown.forEachIndexed { i, sc ->
-            val viewId = slots[i]
-            v.setViewVisibility(viewId, View.VISIBLE)
-            v.setImageViewBitmap(viewId, shortcutBitmap(c, sc, tile, col))
-            v.setContentDescription(viewId, sc.name)
-            v.setOnClickPendingIntent(viewId, pending(c, code + 20 + i, PcService.ACTION_SHORTCUT, sc.id))
+    private fun tint(v: RemoteViews, viewId: Int, color: Int) {
+        v.setInt(viewId, "setColorFilter", color or 0xFF000000.toInt())
+        v.setInt(viewId, "setImageAlpha", Color.alpha(color))
+    }
+
+    // ---- now playing
+
+    private fun player(x: Ctx, r: PlanRow.Player): RemoteViews {
+        val m = x.st.media
+        val off = !x.st.connected
+        val v = RemoteViews(x.c.packageName, when {
+            r.tall -> R.layout.w_player_tall
+            r.art >= 96 -> R.layout.w_player_96
+            r.art >= 72 -> R.layout.w_player_72
+            r.art >= 56 -> R.layout.w_player_56
+            r.art >= 44 -> R.layout.w_player_44
+            else -> R.layout.w_player_36
+        })
+        height(v, R.id.w_player, r.height)
+        v.setImageViewBitmap(R.id.w_art, artBitmap(x.c, x.col, if (off) null else m?.thumb, x.s.shape, off))
+        val name = x.st.pcName.ifBlank { "Your PC" }
+        v.setTextViewText(R.id.w_title, if (off || m == null) name else m.title.ifBlank { m.app })
+        v.setTextViewText(R.id.w_artist, when {
+            x.st.going == "shutdown" -> "Shutting down…"
+            x.st.going == "restart" -> "Restarting…"
+            off -> "Not connected"
+            m == null -> "Nothing playing"
+            else -> listOf(m.artist, m.app).filter { it.isNotBlank() }.distinct().joinToString(", ")
+        })
+        v.setTextColor(R.id.w_title, x.col.text)
+        v.setTextColor(R.id.w_artist, x.col.muted)
+        v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, if (r.art >= 72) 18f else if (r.art >= 56) 16f else 14f)
+        if (r.art >= 96) v.setInt(R.id.w_title, "setMaxLines", 2)
+        x.click(v, R.id.w_art, "app")
+        x.click(v, R.id.w_texts, "app")
+
+        // while the PC is off, its place is the turn-on button
+        val key = when { r.tall -> null; off && x.st.canWake && "power" !in shownActions(x) -> "power"; r.button -> "play"; else -> null }
+        if (key != null) {
+            val k = look(x, key)
+            v.setViewVisibility(R.id.w_hbtn, View.VISIBLE)
+            v.setImageViewResource(R.id.w_hshape, R.drawable.w_fill_round.takeIf { x.s.shape == "round" } ?: shape(x.s.shape, false))
+            tint(v, R.id.w_hshape, x.col.accent)
+            v.setImageViewResource(R.id.w_hicon, k.icon)
+            tint(v, R.id.w_hicon, x.col.onAccent)
+            v.setContentDescription(R.id.w_hbtn, k.label)
+            x.click(v, R.id.w_hbtn, key)
         }
-        if (padAsTile) {
-            v.setViewVisibility(R.id.w_pad, View.VISIBLE)
-            v.setImageViewBitmap(R.id.w_pad, buttonBitmap(c, R.drawable.ic_pad, tile, col.tile, col.accent, false))
-            v.setOnClickPendingIntent(R.id.w_pad, pending(c, code + 11, PcService.ACTION_TOUCHPAD, null))
-        }
-        if (shown.isEmpty() && !padAsTile) v.setViewVisibility(R.id.w_row_sc, View.GONE)
-        if (large && rows < 2) v.setViewVisibility(R.id.w_row_sc2, View.GONE)
+        return v
+    }
 
-        if (padAsBar) {
-            val inner = if (large) 32f else 28f
-            val bw = px((wDp - inner - 6f).toInt().coerceAtLeast(120))
-            val bh = px(if (large) 50 else 44)
-            v.setViewVisibility(R.id.w_padbar, View.VISIBLE)
-            v.setImageViewBitmap(R.id.w_padbar, pillBitmap(c, R.drawable.ic_pad, "Touchpad", bw, bh, col.tile, col.accent, col.text))
-            v.setOnClickPendingIntent(R.id.w_padbar, pending(c, code + 11, PcService.ACTION_TOUCHPAD, null))
-        } else v.setViewVisibility(R.id.w_padbar, View.GONE)
+    private fun shownActions(x: Ctx) = if ("actions" in x.s.blocks) x.s.actions else emptyList()
+
+    // ---- volume: tap the bar where you want it
+
+    private fun volume(x: Ctx, r: PlanRow.Volume, innerW: Float): RemoteViews {
+        val row = row(x.c, R.layout.w_row_low, r.height)
+        val vol = x.st.volume
+        if (vol == null) {
+            listOf("voldown", "mute", "volup").forEach { row.addView(R.id.w_row, cell(x, PlanCell(it), innerW / 3, r.height, "volume")) }
+            return row
+        }
+        row.addView(R.id.w_row, cell(x, PlanCell("voldown"), 46f, r.height, "bare"))
+        val lit = (vol * r.segments).roundToInt()
+        for (i in 1..r.segments) {
+            val seg = RemoteViews(x.c.packageName, R.layout.w_segment)
+            tint(seg, R.id.w_shape, if (i <= lit) x.col.accentText else x.col.tile)
+            val pct = i * 100 / r.segments
+            seg.setContentDescription(R.id.w_cell, "Volume $pct%")
+            if (x.taps) seg.setOnClickPendingIntent(R.id.w_cell, service(x.c, x.id, PcService.ACTION_VOLUME, pct.toString()))
+            row.addView(R.id.w_row, seg)
+        }
+        row.addView(R.id.w_row, cell(x, PlanCell("volup"), 46f, r.height, "bare"))
+        return row
+    }
+
+    // ---- buttons
+
+    private class Look(val label: String, val icon: Int, val solid: Int? = null, val color: Int? = null, val dim: Boolean = false)
+
+    /** Icon, name and color of a button right now: some change with what the PC is doing. */
+    private fun look(x: Ctx, key: String): Look {
+        val a = WidgetActions[key] ?: return Look("", R.drawable.ic_more)
+        val st = x.st
+        val red = WidgetPalette.DANGER
+        return when (key) {
+            "play" -> if (!st.live) Look("Play", R.drawable.ic_play, dim = true)
+                else if (st.media?.playing == true) Look("Pause", R.drawable.ic_pause, x.col.accent) else Look("Play", R.drawable.ic_play, x.col.accent)
+            "power" -> when {
+                st.going.isNotEmpty() -> Look("Cancel", R.drawable.ic_close, red)
+                st.armed == "shutdown" -> Look("Tap again", R.drawable.ic_power, red)
+                st.connected -> Look(a.label, a.icon, color = WidgetPalette.readable(red, x.col.dark))
+                st.canWake -> Look("Turn on", a.icon, x.col.accent)
+                else -> Look("Connect", a.icon, dim = true)
+            }
+            "restart" -> when {
+                st.going == "restart" -> Look("Cancel", R.drawable.ic_close, red)
+                st.armed == "restart" -> Look("Tap again", a.icon, red)
+                else -> Look(a.label, a.icon)
+            }
+            "mic" -> if (st.micOn) Look("Mic on", a.icon, red) else Look(a.label, a.icon)
+            "touchpad" -> Look(a.label, a.icon, color = x.col.accentText, dim = !st.live)
+            else -> Look(a.label, a.icon, dim = !st.live && key != "app" && key != "customize")
+        }
+    }
+
+    private fun shape(name: String, outline: Boolean) = when (name) {
+        "round" -> if (outline) R.drawable.w_line_round else R.drawable.w_fill_round
+        "square" -> if (outline) R.drawable.w_line_square else R.drawable.w_fill_square
+        else -> if (outline) R.drawable.w_line_soft else R.drawable.w_fill_soft
+    }
+
+    private fun cell(x: Ctx, p: PlanCell, w: Float, h: Float, block: String, fixed: Boolean = false): RemoteViews {
+        val sc = if (p.key.startsWith("sc:")) x.st.shortcuts.firstOrNull { it.id == p.key.drop(3) } else null
+        val look = if (sc == null) look(x, p.key) else Look(sc.name, 0)
+        val labelled = block in listOf("actions", "shortcuts", "one")
+        val wide = labelled && sc == null && w >= 118 && h < 84
+        val under = !wide && labelled && w >= 54 && h >= (if (x.s.labels) 58 else 84) && (x.s.labels || block == "one" || look.solid != null)
+        val room = min(w - 6, h - 6 - if (under) 14 else 0)
+        val big = sc != null
+        val size = when {
+            wide -> if (h >= 56) 24 else 20
+            p.span > 1f -> if (room >= 66) 30 else if (room >= 46) 24 else 20
+            big -> listOf(48, 38, 30, 24, 20, 16).first { it <= room * 0.66f || it == 16 }
+            else -> listOf(38, 30, 24, 20, 16).first { it <= room * 0.46f || it == 16 }
+        }
+        val v = RemoteViews(x.c.packageName, when {
+            fixed -> R.layout.w_cell_fixed
+            wide -> if (size == 24) R.layout.w_cell_24_wide else R.layout.w_cell_20_wide
+            p.span > 1f -> when (size) { 30 -> R.layout.w_cell_30_big; 24 -> R.layout.w_cell_24_big; else -> R.layout.w_cell_20_big }
+            else -> when (size) {
+                48 -> R.layout.w_cell_48; 38 -> R.layout.w_cell_38; 30 -> R.layout.w_cell_30
+                24 -> R.layout.w_cell_24; 20 -> R.layout.w_cell_20; else -> R.layout.w_cell_16
+            }
+        })
+
+        // the tile behind it
+        val style = x.s.buttons
+        val shapeColor = when {
+            look.solid != null -> look.solid
+            block == "bare" || style == "plain" -> null
+            style == "outline" -> if (x.col.dark) 0x5CFFFFFF else 0x47000000
+            style == "tint" -> (x.col.accentText and 0xFFFFFF) or (if (x.col.dark) 0x30000000 else 0x26000000)
+            else -> x.col.tile
+        }
+        if (shapeColor == null) v.setViewVisibility(R.id.w_shape, View.GONE)
+        else {
+            v.setImageViewResource(R.id.w_shape, shape(x.s.shape, outline = style == "outline" && look.solid == null))
+            tint(v, R.id.w_shape, shapeColor)
+        }
+
+        // what's on it
+        val fg = when {
+            look.solid == x.col.accent -> x.col.onAccent
+            look.solid != null -> Color.WHITE
+            look.dim -> x.col.muted
+            look.color != null -> look.color
+            style == "tint" -> x.col.accentText
+            else -> x.col.text
+        }
+        if (sc != null) {
+            val icon = sc.icon
+            if (icon != null) {
+                v.setImageViewBitmap(R.id.w_icon, icon)
+                if (!x.st.live) v.setInt(R.id.w_icon, "setImageAlpha", 120)
+            }
+            else {
+                v.setViewVisibility(R.id.w_icon, View.GONE)
+                v.setViewVisibility(R.id.w_letter, View.VISIBLE)
+                v.setTextViewText(R.id.w_letter, sc.name.take(1).uppercase())
+                v.setTextViewTextSize(R.id.w_letter, TypedValue.COMPLEX_UNIT_DIP, size * 0.8f)
+                v.setTextColor(R.id.w_letter, if (!x.st.live) x.col.muted else
+                    WidgetPalette.readable(tints[(sc.name.hashCode() and 0x7fffffff) % tints.size], x.col.dark))
+            }
+        } else {
+            v.setImageViewResource(R.id.w_icon, look.icon)
+            tint(v, R.id.w_icon, fg)
+        }
+        if (wide || under) {
+            v.setViewVisibility(R.id.w_label, View.VISIBLE)
+            v.setTextViewText(R.id.w_label, look.label)
+            v.setTextColor(R.id.w_label, if (sc != null) (if (x.st.live) x.col.text else x.col.muted) else if (look.solid != null || look.dim) fg else x.col.text)
+        }
+        v.setContentDescription(R.id.w_cell, look.label)
+        x.click(v, R.id.w_cell, p.key)
+        return v
     }
 
     // ------------------------------------------------------------ drawing
 
-    private fun background(c: Context, col: WidgetColors, art: Bitmap?, wDp: Float, hDp: Float, d: Float): Bitmap {
-        // keep the bitmap small: widgets have a memory budget
-        val scale = min(d, 600f / max(wDp, hDp))
+    private fun background(x: Ctx, v: RemoteViews, art: Bitmap?, w: Float, h: Float) {
+        val col = x.col
+        if (col.picture.isEmpty()) {
+            tint(v, R.id.w_bg, (col.bg and 0xFFFFFF) or (col.alpha shl 24))
+            return
+        }
+        v.setViewVisibility(R.id.w_bg, View.GONE)
+        v.setViewVisibility(R.id.w_bg_img, View.VISIBLE)
+        v.setImageViewBitmap(R.id.w_bg_img, picture(x.c, col, art, w, h))
+        v.setInt(R.id.w_bg_img, "setImageAlpha", col.alpha)
+    }
+
+    /** The cover, blurred, or a glow of the accent color. Small: widgets have a memory budget. */
+    private fun picture(c: Context, col: WidgetColors, art: Bitmap?, wDp: Float, hDp: Float): Bitmap {
+        val scale = min(c.resources.displayMetrics.density, 420f / max(wDp, hDp))
         val w = max(1, (wDp * scale).toInt())
         val h = max(1, (hDp * scale).toInt())
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
-        val r = 26f * scale
         val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
-        val clip = Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) }
-        cv.clipPath(clip)
-        if (col.artBackground && art != null) {
-            // cheap blur: shrink a lot, then stretch back with filtering
-            val tiny = Bitmap.createScaledBitmap(art, 12, 12, true)
-            val blurred = Bitmap.createScaledBitmap(tiny, w, h, true)
-            cv.drawBitmap(blurred, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-            cv.drawRect(rect, Paint().apply { color = if (col.dark) 0x99000000.toInt() else 0x88FFFFFF.toInt() })
+        val r = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            c.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / c.resources.displayMetrics.density else 24f) * scale
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        fun fill(s: Shader?, color: Int = Color.BLACK) { p.color = color; p.shader = s; cv.drawRoundRect(rect, r, r, p) }
+        if (col.picture == "art" && art != null) {
+            // cheap blur: shrink a lot, then stretch back in steps
+            val crop = squareCrop(art)
+            val soft = listOf(40, 20, 10, 5, 10, 20, 40, 72).fold(crop) { b, n -> Bitmap.createScaledBitmap(b, n, n, true) }
+            val k = max(w, h) / 72f
+            fill(BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setScale(k, k); postTranslate((w - 72 * k) / 2, (h - 72 * k) / 2) })
+            })
+            fill(LinearGradient(0f, 0f, 0f, h.toFloat(), 0x73000000, 0xB3000000.toInt(), Shader.TileMode.CLAMP))
         } else {
-            cv.drawRect(rect, Paint().apply { color = col.bg })
+            val deep = WidgetPalette.blend(col.accent, 0xFF0B0D12.toInt(), 0.72f)
+            val mid = WidgetPalette.blend(col.accent, 0xFF0B0D12.toInt(), 0.38f)
+            fill(LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), mid, deep, Shader.TileMode.CLAMP))
+            val glow = (WidgetPalette.blend(col.accent, Color.WHITE, 0.15f) and 0xFFFFFF) or 0x59000000
+            fill(RadialGradient(w * 0.1f, 0f, max(w, h) * 0.75f, glow, glow and 0xFFFFFF, Shader.TileMode.CLAMP))
         }
-        return bmp
-    }
-
-    private fun buttonBitmap(c: Context, icon: Int, size: Int, bg: Int, fg: Int, round: Boolean): Bitmap {
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val rect = RectF(0f, 0f, size.toFloat(), size.toFloat())
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg }
-        if (round) cv.drawOval(rect, p) else cv.drawRoundRect(rect, size * 0.3f, size * 0.3f, p)
-        ContextCompat.getDrawable(c, icon)?.mutate()?.let {
-            it.setTint(fg)
-            val pad = (size * 0.27f).toInt()
-            it.setBounds(pad, pad, size - pad, size - pad)
-            it.draw(cv)
-        }
-        return bmp
-    }
-
-    /** A wide rounded button: icon, and an optional label beside it, centered. */
-    private fun pillBitmap(c: Context, icon: Int, label: String?, w: Int, h: Int, bg: Int, iconColor: Int, textColor: Int): Bitmap {
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val r = h * 0.32f
-        cv.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg })
-        val ic = (h * 0.48f).toInt()
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textColor; textSize = h * 0.32f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
-        val gap = if (label != null) (h * 0.22f).toInt() else 0
-        val tw = label?.let { tp.measureText(it) } ?: 0f
-        val total = ic + gap + tw
-        val x0 = (w - total) / 2f
-        ContextCompat.getDrawable(c, icon)?.mutate()?.let {
-            it.setTint(iconColor)
-            val top = (h - ic) / 2
-            it.setBounds(x0.toInt(), top, x0.toInt() + ic, top + ic)
-            it.draw(cv)
-        }
-        if (label != null) cv.drawText(label, x0 + ic + gap, h / 2f - (tp.descent() + tp.ascent()) / 2f, tp)
         return bmp
     }
 
@@ -309,33 +510,16 @@ object Widgets {
         0xFF2EA6A6.toInt(), 0xFF4C8DFF.toInt(), 0xFF8B6CEF.toInt(), 0xFFDB61A2.toInt()
     )
 
-    fun shortcutBitmap(c: Context, s: Shortcut, size: Int, col: WidgetColors? = null): Bitmap {
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val r = size * 0.3f
-        val rect = RectF(0f, 0f, size.toFloat(), size.toFloat())
-        val icon = s.icon
-        val tileColor = col?.tile ?: ContextCompat.getColor(c, R.color.w_tile)
-        if (icon != null) {
-            canvas.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tileColor })
-            val inset = size * 0.18f
-            canvas.drawBitmap(icon, null, RectF(inset, inset, size - inset, size - inset), Paint(Paint.FILTER_BITMAP_FLAG))
-        } else {
-            val tint = tints[(s.name.hashCode() and 0x7fffffff) % tints.size]
-            canvas.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (tint and 0x00FFFFFF) or 0x33000000 })
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = tint; textAlign = Paint.Align.CENTER; textSize = size * 0.4f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-            canvas.drawText(s.name.take(1).uppercase(), size / 2f, size / 2f - (p.descent() + p.ascent()) / 2f, p)
-        }
-        return bmp
+    private fun squareCrop(b: Bitmap): Bitmap {
+        val n = min(b.width, b.height)
+        return Bitmap.createBitmap(b, (b.width - n) / 2, (b.height - n) / 2, n, n)
     }
 
-    private fun artBitmap(c: Context, col: WidgetColors, art: Bitmap?, size: Int): Bitmap {
+    private fun artBitmap(c: Context, col: WidgetColors, art: Bitmap?, shape: String, off: Boolean): Bitmap {
+        val size = 240
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val r = size * 0.24f
+        val cv = Canvas(bmp)
+        val r = size * when (shape) { "round" -> 0.5f; "square" -> 0.1f; else -> 0.24f }
         val rect = RectF(0f, 0f, size.toFloat(), size.toFloat())
         if (art != null) {
             val shader = BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -344,14 +528,15 @@ object Widgets {
                 setScale(scale, scale)
                 postTranslate((size - art.width * scale) / 2f, (size - art.height * scale) / 2f)
             })
-            canvas.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
+            cv.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
         } else {
-            canvas.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (col.accent and 0x00FFFFFF) or 0x2E000000 })
-            ContextCompat.getDrawable(c, R.drawable.ic_music)?.mutate()?.let {
-                it.setTint(col.accent)
-                val pad = (size * 0.28f).toInt()
+            val fg = if (off) col.muted else col.accentText
+            cv.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (fg and 0xFFFFFF) or 0x2E000000 })
+            ContextCompat.getDrawable(c, if (off) R.drawable.ic_screen_off else R.drawable.ic_music)?.mutate()?.let {
+                it.setTint(fg)
+                val pad = (size * 0.29f).toInt()
                 it.setBounds(pad, pad, size - pad, size - pad)
-                it.draw(canvas)
+                it.draw(cv)
             }
         }
         return bmp

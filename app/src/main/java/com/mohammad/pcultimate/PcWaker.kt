@@ -62,11 +62,14 @@ object PcWaker {
         }
     }
 
-    fun wake(c: Context) {
+    /** [onResult] gets the outcome in words, for when no screen shows [status]. */
+    fun wake(c: Context, onResult: (String) -> Unit = {}) {
         if (busy) return
         val relay = Prefs.relay(c)
         val rid = Prefs.roomId(c)
-        if (relay.isBlank() || rid.isBlank()) { status = "Connect to your PC once at home first"; return }
+        if (relay.isBlank() || rid.isBlank()) {
+            status = "Connect to your PC once at home first"; onResult(status); return
+        }
         busy = true
         status = "Sending…"
         val token = Prefs.token(c)
@@ -74,7 +77,7 @@ object PcWaker {
         val finish = { text: String ->
             main.post {
                 if (!done) {
-                    done = true; busy = false; status = text
+                    done = true; busy = false; status = text; onResult(text)
                     // the result is only news for a minute; don't leave it on the card
                     main.postDelayed({ if (status == text) status = "" }, 60_000)
                 }

@@ -24,6 +24,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.math.roundToInt
 
 /**
  * Keeps the connection to the PC alive, shows the media notification
@@ -38,6 +39,10 @@ class PcService : Service(), PcClient.Listener {
         const val ACTION_MEDIA = "media"
         const val ACTION_TOUCHPAD = "touchpad"
         const val ACTION_STOP = "stop"
+        const val ACTION_VOLUME = "volume"
+        const val ACTION_POWER = "power"
+        const val ACTION_WAKE = "wake"
+        const val ACTION_MIC_OFF = "mic_off"
         const val EXTRA = "extra"
         private const val CHANNEL = "pc"
         private const val NOTIF_ID = 1
@@ -90,6 +95,17 @@ class PcService : Service(), PcClient.Listener {
             ACTION_SHORTCUT -> if (extra != null) PcClient.shortcut(extra)
             ACTION_MEDIA -> if (extra != null) PcClient.media(extra)
             ACTION_TOUCHPAD -> toggleOverlay()
+            ACTION_VOLUME -> extra?.toIntOrNull()?.let {
+                PcClient.setVolume(it / 100f)
+                if (PcClient.connected) { PcState.volume = it / 100f; Widgets.refreshSoon(this) }
+            }
+            // "shutdown!" = without asking for a second tap
+            ACTION_POWER -> if (extra != null) {
+                val a = extra.removeSuffix("!")
+                PcPower.tap(this, a, PcPower.needsConfirm(a) && !extra.endsWith("!"), toast = true)
+            }
+            ACTION_WAKE -> PcWaker.wake(this) { Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show() }
+            ACTION_MIC_OFF -> stopService(Intent(this, MicService::class.java))
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
@@ -107,7 +123,16 @@ class PcService : Service(), PcClient.Listener {
         super.onDestroy()
     }
 
-    override fun onStatus(connected: Boolean, text: String) = refreshNotification()
+    private var shownConnected: Boolean? = null
+    override fun onStatus(connected: Boolean, text: String) {
+        refreshNotification()
+        if (connected != shownConnected) { shownConnected = connected; Widgets.refreshSoon(this) }
+    }
+    private var shownVolume = -1
+    override fun onVolume(v: Float?) {
+        val step = if (v == null) -2 else (v * 10).roundToInt()
+        if (step != shownVolume) { shownVolume = step; Widgets.refreshSoon(this) }
+    }
     override fun onMedia(m: MediaState?) {
         refreshNotification()
         Widgets.updateAll(this)

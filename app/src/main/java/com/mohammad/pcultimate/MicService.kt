@@ -64,6 +64,7 @@ class MicService : Service() {
         if (started) return START_NOT_STICKY
         started = true
         MicState.on = true
+        Widgets.refreshSoon(this)
         connect()
         return START_NOT_STICKY
     }
@@ -201,6 +202,7 @@ class MicService : Service() {
     override fun onDestroy() {
         recording = null
         MicState.on = false
+        Widgets.refreshSoon(this)
         main.removeCallbacksAndMessages(null)
         ws?.close(1000, null)
         ws = null

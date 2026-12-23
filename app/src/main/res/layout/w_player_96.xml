@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated shape of a widget part. Widgets.kt puts the parts together and colors them. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_player" android:layoutDirection="ltr"
+    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.1"
+    android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="3dp" android:paddingEnd="0dp">
+    <ImageView android:id="@+id/w_art" android:layout_width="96dp" android:layout_height="96dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+    <LinearLayout android:id="@+id/w_texts" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginStart="14dp" android:layout_marginEnd="8dp" android:orientation="vertical">
+        <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content" 
+            android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:textStyle="bold" android:textSize="15sp" />
+        <TextView android:id="@+id/w_artist" android:layout_width="match_parent" android:layout_height="wrap_content" 
+            android:layout_marginTop="3dp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textSize="12.5sp" />
+    </LinearLayout>
+    <FrameLayout android:id="@+id/w_hbtn" android:foreground="@drawable/w_press" android:layout_width="54dp" android:layout_height="54dp" android:visibility="gone">
+        <ImageView android:id="@+id/w_hshape" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_margin="3dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/w_hicon" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:importantForAccessibility="no" />
+    </FrameLayout>
+</LinearLayout>

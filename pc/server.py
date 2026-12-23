@@ -92,6 +92,7 @@ def save_config():
 import library  # noqa: E402
 import waker  # noqa: E402
 import keys  # noqa: E402
+import power  # noqa: E402
 
 IS_MAC = sys.platform == "darwin"
 if IS_MAC:
@@ -850,6 +851,18 @@ async def handle(msg):
         await broadcast({"t": "shortcuts", "items": await loop.run_in_executor(None, SHORTCUTS.public_list)})
     elif t == "test_shortcut":
         await loop.run_in_executor(None, library.run, dict(msg.get("item") or {}))
+    elif t == "power":
+        a = str(msg.get("a", ""))
+        if a == "sleep":
+            # answer first: once the PC sleeps the reply can't leave
+            loop.call_later(1.0, lambda: loop.run_in_executor(None, power.run, a))
+            return {"t": "power", "a": a, "ok": True, "error": "", "in": 0}
+        try:
+            ok, error, wait = await loop.run_in_executor(None, power.run, a)
+        except Exception as e:
+            ok, error, wait = False, str(e)[:200], 0
+        log(f"power {a}: ok={ok} {error}")
+        return {"t": "power", "a": a, "ok": ok, "error": error, "in": wait}
     elif t == "waker_link":
         return await waker_link()
     elif t == "waker_unlink":
@@ -1376,7 +1389,7 @@ a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
              "os": "mac" if IS_MAC else "windows", "web": phone_link(),
-             "remote": remote_access, "waker": bool(CONFIG.get("waker"))}
+             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
         hello["rid"] = remote_identity()["id"]

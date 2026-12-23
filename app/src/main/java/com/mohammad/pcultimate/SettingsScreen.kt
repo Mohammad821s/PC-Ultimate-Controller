@@ -318,32 +318,58 @@ private fun WidgetsSection() {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     val m = android.appwidget.AppWidgetManager.getInstance(ctx)
-    val ids = remember { Widgets.allIds(ctx) }
+    var ids by remember { mutableStateOf(Widgets.allIds(ctx)) }
+    // back from the home screen or the customize screen: show what is there now
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ids = Widgets.allIds(ctx)
+        }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
     Section("Widgets") {
-        if (ids.isEmpty()) {
-            Text("Add a widget from your home screen, then customize its colors and buttons here.",
+        ids.forEach { id ->
+            val name = Widgets.nameOf(m.getAppWidgetInfo(id)?.provider?.className ?: "")
+            val size = Widgets.sizesOf(m.getAppWidgetOptions(id)).first()
+            WidgetLine(name, "${size.width.toInt()} × ${size.height.toInt()}", "Customize") {
+                ctx.startActivity(Intent(ctx, WidgetConfigActivity::class.java)
+                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+        if (m.isRequestPinAppWidgetSupported) {
+            Text(if (ids.isEmpty()) "Add one to your home screen, then come back here to customize it." else "Add another",
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Widgets.providers.forEach { cls ->
+                WidgetLine(Widgets.nameOf(cls.name), null, "Add") {
+                    val size = Widgets.defaultSize(cls.name)
+                    val extras = android.os.Bundle().apply {
+                        putParcelable(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                            Widgets.preview(ctx, WidgetStyle.defaultFor(cls.name), size.width, size.height))
+                    }
+                    m.requestPinAppWidget(android.content.ComponentName(ctx, cls), extras, null)
+                }
+            }
+        } else if (ids.isEmpty()) {
+            Text("Add a widget from your home screen, then customize it here.",
                 style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
-        ids.forEachIndexed { i, id ->
-            val cls = m.getAppWidgetInfo(id)?.provider?.className ?: ""
-            val kind = when {
-                cls.endsWith("WidgetSmall") -> "Now playing"
-                cls.endsWith("WidgetLarge") -> "Full remote"
-                else -> "Player and shortcuts"
-            }
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(cs.surfaceContainerHigh)
-                    .combinedClickableCompat {
-                        ctx.startActivity(Intent(ctx, WidgetConfigActivity::class.java)
-                            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("$kind ${i + 1}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text("Customize", style = MaterialTheme.typography.labelLarge, color = cs.primary)
-            }
-        }
+    }
+}
+
+@Composable
+private fun WidgetLine(name: String, sub: String?, action: String, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(cs.surfaceContainerHigh)
+            .combinedClickableCompat(onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(name, style = MaterialTheme.typography.bodyMedium)
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Text(action, style = MaterialTheme.typography.labelLarge, color = cs.primary)
     }
 }
 

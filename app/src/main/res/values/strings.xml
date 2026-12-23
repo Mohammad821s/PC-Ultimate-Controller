@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PC Ultimate Controller</string>
-    <string name="widget_desc">Now playing and your shortcuts</string>
-    <string name="widget_small_desc">Now playing with play and next</string>
-    <string name="widget_large_desc">Now playing, controls, shortcuts and the floating touchpad</string>
+    <string name="widget_desc">What\'s playing on your PC, with your shortcuts under it</string>
+    <string name="widget_small_desc">What\'s playing, with previous, play and next</string>
+    <string name="widget_large_desc">Player, volume, shortcuts, touchpad and power in one place</string>
+    <string name="widget_power_desc">Shuts your PC down, or turns it on when it\'s off</string>
 </resources>

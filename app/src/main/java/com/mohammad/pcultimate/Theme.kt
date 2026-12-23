@@ -165,7 +165,11 @@ fun AppTheme(content: @Composable () -> Unit) {
             surfaceContainerHighest = if (black) scheme.surfaceContainerHighest else dyn.surfaceContainerHighest,
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = AppTypography, content = content)
+    MaterialTheme(colorScheme = scheme, typography = AppTypography) {
+        // text straight on the page (no Surface around it) would otherwise be black, also on dark
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+    }
 }
 
 /** The accent the overlay and widgets should use right now. */
