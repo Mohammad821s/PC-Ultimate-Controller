@@ -1,9 +1,14 @@
 """The phone as the PC's microphone. The phone sends 20 ms chunks of 16-bit mono PCM at 48 kHz and they
-are played into a virtual audio cable (VB-CABLE); programs on the PC then pick "CABLE Output" as their mic."""
+are played into a virtual audio cable (VB-CABLE). While that happens the cable is Windows' default microphone,
+so programs hear the phone without changing any setting; afterwards the previous microphone comes back."""
 import ctypes
+import json
+import os
 import queue
 import sys
 import threading
+
+import paths
 
 RATE = 48000
 FRAME = 960  # 20 ms
@@ -13,6 +18,12 @@ try:
     import soundcard as sc
 except Exception:  # pragma: no cover - reported to the phone
     np = sc = None
+
+if sys.platform == "win32":
+    try:
+        import comtypes  # noqa: F401 - must first be loaded on the main thread, not on an audio one
+    except Exception:
+        pass
 
 
 def find_cable():
@@ -27,6 +38,112 @@ def find_cable():
     except Exception:
         return None
     return None
+
+
+# ---------------------------------------------------------------- Windows' default microphone
+
+SAVED = os.path.join(paths.DATA, "mic_previous.json")  # survives a restart while the phone mic is on
+ROLES = (0, 1, 2)  # console, multimedia, communications
+_lock = threading.Lock()
+_users = 0
+
+
+def _default_mics():
+    """Endpoint ids of the default microphone, one per role (None where there isn't one)."""
+    from pycaw.pycaw import AudioUtilities
+    enum = AudioUtilities.GetDeviceEnumerator()
+    ids = []
+    for role in ROLES:
+        try:
+            ids.append(enum.GetDefaultAudioEndpoint(1, role).GetId())  # 1 = capture
+        except Exception:
+            ids.append(None)
+    return ids
+
+
+def _set_default_mic(device_id, role):
+    """Windows has no public call for this; IPolicyConfig is what its own sound settings use."""
+    import comtypes
+    from comtypes import COMMETHOD, GUID, HRESULT
+    unused = [COMMETHOD([], HRESULT, f"unused{i}") for i in range(10)]
+
+    class IPolicyConfig(comtypes.IUnknown):
+        _iid_ = GUID("{f8679f50-850a-41cf-9c72-430f290290c8}")
+        _methods_ = unused + [COMMETHOD([], HRESULT, "SetDefaultEndpoint",
+                                        (["in"], ctypes.c_wchar_p, "id"), (["in"], ctypes.c_int, "role"))]
+
+    comtypes.CoCreateInstance(GUID("{870af99c-171d-4f9e-af0d-e63df40c2bc9}"), IPolicyConfig,
+                              comtypes.CLSCTX_ALL).SetDefaultEndpoint(device_id, role)
+
+
+def _cable_mic():
+    for m in sc.all_microphones():
+        if "cable output" in m.name.lower():
+            return m.id
+    return None
+
+
+def _restore(log):
+    """Puts back the saved microphones, except where the person has picked another one meanwhile."""
+    try:
+        with open(SAVED, encoding="utf-8") as f:
+            previous = json.load(f)
+    except (OSError, ValueError):
+        return
+    cable = _cable_mic()
+    for role, old, now in zip(ROLES, previous, _default_mics()):
+        if old and old != cable and now == cable:
+            try:
+                _set_default_mic(old, role)
+            except Exception as e:
+                log(f"mic: couldn't restore the microphone ({e!r})")
+    os.remove(SAVED)
+    log("mic: previous microphone is the default again")
+
+
+def acquire_default(log=print):
+    global _users
+    with _lock:
+        _users += 1
+        if _users > 1:
+            return
+        try:
+            cable = _cable_mic()
+            if not cable:
+                return
+            if not os.path.exists(SAVED):
+                with open(SAVED, "w", encoding="utf-8") as f:
+                    json.dump(_default_mics(), f)
+            for role in ROLES:
+                _set_default_mic(cable, role)
+            log("mic: the phone is the default microphone")
+        except Exception as e:
+            log(f"mic: couldn't change the default microphone ({e!r})")
+
+
+def release_default(log=print):
+    global _users
+    with _lock:
+        _users -= 1
+        if _users > 0:
+            return
+        try:
+            _restore(log)
+        except Exception as e:
+            log(f"mic: couldn't restore the microphone ({e!r})")
+
+
+def recover(log=print):
+    """At startup: undo the switch if the server was stopped while the phone mic was on."""
+    if sc is None or sys.platform != "win32" or not os.path.exists(SAVED):
+        return
+    try:
+        ctypes.windll.ole32.CoInitializeEx(None, 0)
+        with _lock:
+            if _users == 0:
+                _restore(log)
+    except Exception as e:
+        log(f"mic: couldn't restore the microphone ({e!r})")
 
 
 class MicSink:
@@ -60,11 +177,15 @@ class MicSink:
             if sys.platform == "win32":
                 ctypes.windll.ole32.CoInitializeEx(None, 0)  # soundcard uses COM on this thread
             with self.device.player(samplerate=RATE, channels=1, blocksize=FRAME) as out:
-                while self.open:
-                    try:
-                        data = self.q.get(timeout=0.2)
-                    except queue.Empty:
-                        continue
-                    out.play(np.frombuffer(data, "<i2").astype("float32") / 32768.0)
+                acquire_default(self.log)
+                try:
+                    while self.open:
+                        try:
+                            data = self.q.get(timeout=0.2)
+                        except queue.Empty:
+                            continue
+                        out.play(np.frombuffer(data, "<i2").astype("float32") / 32768.0)
+                finally:
+                    release_default(self.log)
         except Exception as e:
             self.log(f"mic: playback stopped ({e!r})")

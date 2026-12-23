@@ -1636,6 +1636,7 @@ def mac_app_setup():
 async def main():
     replace_old_instance()
     log("server started")
+    threading.Thread(target=mic.recover, args=(log,), daemon=True).start()
     if MIGRATED_FROM:
         log(f"settings brought over from {MIGRATED_FROM}")
     mac_app_setup()
