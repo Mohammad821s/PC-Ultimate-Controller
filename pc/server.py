@@ -93,6 +93,8 @@ import library  # noqa: E402
 import waker  # noqa: E402
 import keys  # noqa: E402
 import power  # noqa: E402
+import clip  # noqa: E402
+import transfer  # noqa: E402
 
 IS_MAC = sys.platform == "darwin"
 if IS_MAC:
@@ -785,7 +787,9 @@ async def media_watcher():
 async def handle(msg):
     t = msg.get("t")
     loop = asyncio.get_running_loop()
-    if t not in ("move", "save_shortcut", "test_shortcut"):
+    if t == "clip":
+        log(f"cmd clip {len(str(msg.get('s', '')))} characters")
+    elif t not in ("move", "save_shortcut", "test_shortcut"):
         log(f"cmd {msg}")
     elif t != "move":
         log(f"cmd {t} {str(msg.get('item', {}).get('name', ''))}")
@@ -863,6 +867,10 @@ async def handle(msg):
             ok, error, wait = False, str(e)[:200], 0
         log(f"power {a}: ok={ok} {error}")
         return {"t": "power", "a": a, "ok": ok, "error": error, "in": wait}
+    elif t == "clip":
+        return await phone_text(msg)
+    elif t == "paste":
+        await loop.run_in_executor(None, press_paste)
     elif t == "waker_link":
         return await waker_link()
     elif t == "waker_unlink":
@@ -1265,6 +1273,66 @@ async def mic_session(ws, peer):
         session.close()
 
 
+# ---------------------------------------------------------------- text and files from the phone
+
+_clip_parts = []
+
+
+def press_paste():
+    KEYBOARD.combo(["meta" if IS_MAC else "ctrl", "v"])
+
+
+async def phone_text(msg):
+    """The text copied on the phone. A long one comes in parts, the last one without "more"."""
+    if msg.get("first"):
+        _clip_parts.clear()
+    _clip_parts.append(str(msg.get("s", "")))
+    if msg.get("more"):
+        return None
+    text = "".join(_clip_parts)
+    _clip_parts.clear()
+    loop = asyncio.get_running_loop()
+    try:
+        await loop.run_in_executor(None, clip.set_text, text)
+        if msg.get("paste"):
+            await loop.run_in_executor(None, press_paste)
+        return {"t": "clip_done", "ok": True}
+    except Exception as e:
+        log(f"clipboard: {e!r}")
+        return {"t": "clip_done", "ok": False}
+
+
+async def files_arrived(files, paste):
+    """All files of one sending are saved: ready for Ctrl+V, and pasted at once if the phone asked for it."""
+    loop = asyncio.get_running_loop()
+    try:
+        await loop.run_in_executor(None, clip.set_files, files)
+    except Exception as e:
+        log(f"clipboard: {e!r}")
+        return False, False
+    if paste:
+        await loop.run_in_executor(None, press_paste)
+    return True, paste
+
+
+async def files_session(ws, peer):
+    """A phone sending files on the home network."""
+    r = transfer.Receiver(lambda m: ws.send(json.dumps(m, ensure_ascii=False)), files_arrived, log)
+    log(f"files from {peer}")
+    try:
+        await ws.send(json.dumps({"t": "files_ready"}))
+        async for raw in ws:
+            if isinstance(raw, bytes):
+                await r.data(raw)
+            else:
+                await r.text(json.loads(raw))
+    except Exception as e:
+        if not isinstance(e, websockets.exceptions.ConnectionClosed):
+            log(f"files: {e!r}")
+    finally:
+        await r.close()
+
+
 async def client_handler(ws, *_):
     peer = getattr(ws, "remote_address", ("?",))[0]
     try:
@@ -1286,6 +1354,9 @@ async def client_handler(ws, *_):
         return
     if first.get("mode") == "mic":
         await mic_session(ws, peer)
+        return
+    if first.get("mode") == "files":
+        await files_session(ws, peer)
         return
     print("Phone connected:", peer)
     log(f"phone connected {peer}")
@@ -1389,7 +1460,7 @@ a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
              "os": "mac" if IS_MAC else "windows", "web": phone_link(),
-             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True}
+             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
         hello["rid"] = remote_identity()["id"]
@@ -1415,6 +1486,7 @@ def start_remote():
         screen_factory=make_rtc_screen,
     )
     remote_agent.mic_factory = open_mic
+    remote_agent.file_receiver = lambda send: transfer.Receiver(send, files_arrived, log)
     remote_agent.on_online = waker_sync
     remote_agent.on_message = on_relay_message
     asyncio.create_task(remote_agent.run())
@@ -1650,6 +1722,7 @@ async def main():
     replace_old_instance()
     log("server started")
     threading.Thread(target=mic.recover, args=(log,), daemon=True).start()
+    threading.Thread(target=transfer.clean_old_parts, daemon=True).start()
     if MIGRATED_FROM:
         log(f"settings brought over from {MIGRATED_FROM}")
     mac_app_setup()

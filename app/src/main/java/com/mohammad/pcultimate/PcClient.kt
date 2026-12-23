@@ -120,6 +120,8 @@ object PcState {
     var volume by mutableStateOf<Float?>(null)
     /** the PC app is new enough to shut the PC down from the phone */
     var canPower by mutableStateOf(false)
+    /** the PC app is new enough to take text and files from the phone */
+    var canFiles by mutableStateOf(false)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList())
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
     var browsers by mutableStateOf<List<BrowserEntry>>(emptyList())
@@ -313,8 +315,9 @@ object PcClient {
                 udpHandler.post { udpTarget = try { InetAddress.getByName(host) } catch (e: Exception) { null } }
                 val os = j.optString("os", "windows").ifBlank { "windows" }
                 val power = j.optBoolean("power")
+                val files = j.optBoolean("files")
                 appCtx?.let { Prefs.savePcName(it, name) }
-                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power }
+                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power; PcState.canFiles = files }
                 val isRemote = j.optBoolean("remote")
                 if (!isRemote) {
                     val relay = j.optString("relay"); val rid = j.optString("rid")
@@ -350,6 +353,13 @@ object PcClient {
                 }
                 media = m
                 main.post { PcState.media = m; listeners.forEach { it.onMedia(m) } }
+            }
+            "clip_done" -> {
+                val ok = j.optBoolean("ok")
+                if (!ok || tellClip) appCtx?.let { c -> main.post {
+                    android.widget.Toast.makeText(c, if (ok) "Copied to your PC. Press Ctrl+V there" else "The PC's clipboard is busy. Try again",
+                        android.widget.Toast.LENGTH_LONG).show()
+                } }
             }
             "power" -> main.post { PcPower.onPcMessage(j) }
             "waker_state", "waker_link" -> appCtx?.let { PcWaker.onPcMessage(it, j) }
@@ -391,7 +401,7 @@ object PcClient {
         val r = remote
         val sent = connected && (if (w != null) w.send(s) else r?.sendCtl(s) == true)
         if (!sent) {
-            if (queueIfOffline && pending.size < 10) pending.add(s)
+            if (queueIfOffline && pending.size < 200) pending.add(s)
             connect()
         }
     }
@@ -436,6 +446,32 @@ object PcClient {
         if (BtHid.active) BtHid.combo(if (KbLayout.mac()) listOf("ctrl", "space") else listOf("meta", "space"))
         else send(JSONObject().put("t", "lang"), false)
     }
+    @Volatile private var tellClip = false
+
+    /** Puts text on the PC's clipboard and, with [paste], presses Ctrl+V there. Long text goes in parts. */
+    fun clip(s: String, paste: Boolean) {
+        tellClip = !paste
+        val parts = splitText(s, 8000)
+        parts.forEachIndexed { i, p ->
+            send(JSONObject().put("t", "clip").put("s", p).put("first", i == 0).put("more", i < parts.size - 1).put("paste", paste), !paste)
+        }
+    }
+
+    /** Ctrl+V (Cmd+V) on the PC. */
+    fun pasteNow() = send(JSONObject().put("t", "paste"), false)
+
+    /** Pieces of at most [max] characters that never cut an emoji in two. */
+    internal fun splitText(s: String, max: Int): List<String> {
+        val out = ArrayList<String>()
+        var i = 0
+        while (i < s.length) {
+            var e = minOf(i + max, s.length)
+            if (e < s.length && Character.isHighSurrogate(s[e - 1])) e--
+            out.add(s.substring(i, e)); i = e
+        }
+        return out.ifEmpty { listOf("") }
+    }
+
     fun media(action: String) = if (BtHid.active) BtHid.media(action) else send(JSONObject().put("t", "media").put("a", action))
     fun shortcut(id: String) = send(JSONObject().put("t", "shortcut").put("id", id))
     fun setVolume(v: Float) = send(JSONObject().put("t", "volume").put("v", v.toDouble()), false)

@@ -22,7 +22,7 @@ try:
 except Exception:  # pragma: no cover
     AVAILABLE = False
 
-MAX_PEERS = 5  # one phone can use three: control, screen and microphone
+MAX_PEERS = 6  # one phone can use four: control, screen, microphone and files
 TURN_REFRESH_S = 5 * 3600
 
 
@@ -66,6 +66,8 @@ class RemoteAgent:
         self.screen_factory = screen_factory
         # async (name, on_replaced) -> object with .write(pcm), .close(), or None without a virtual cable
         self.mic_factory = None
+        # (async send(dict)) -> transfer.Receiver, for a phone sending files
+        self.file_receiver = None
         self.ws = None
         # optional hooks set by the server: called when the relay connection opens / for other relay messages
         self.on_online = None
@@ -225,6 +227,9 @@ class RemoteAgent:
 
         @pc.on("datachannel")
         def on_channel(ch):
+            if m.get("mode") == "files" and self.file_receiver is not None:
+                self._receive_files(ch, pc)
+                return
             if mic is not None:
                 # nothing to control here, only tell the phone its voice is being played
                 def mic_open():
@@ -287,7 +292,8 @@ class RemoteAgent:
             st = pc.connectionState
             if st == "connected":
                 kind = await self._route(pc)
-                what = "screen" if screen is not None else "microphone" if mic is not None else "control"
+                what = "screen" if screen is not None else "microphone" if mic is not None else \
+                    "files" if m.get("mode") == "files" else "control"
                 self.log(f"remote: {name} connected, {what} ({kind})")
             if st in ("failed", "closed", "disconnected"):
                 await self._drop(sid, pc, clients, media)
@@ -309,6 +315,45 @@ class RemoteAgent:
         if pc.connectionState not in ("connected", "closed"):
             self.log(f"remote: {name} could not connect")
             await self._drop(sid, pc, clients, media)
+
+    def _receive_files(self, ch, pc):
+        """Chunks are written one after another in order, so they go through a queue. It can't grow
+        much: the phone waits for our acknowledgements."""
+        q = asyncio.Queue()
+
+        async def send(msg):
+            if ch.readyState == "open":
+                ch.send(json.dumps(msg, ensure_ascii=False))
+
+        async def work():
+            r = self.file_receiver(send)
+            try:
+                await send({"t": "files_ready"})
+                while True:
+                    x = await q.get()
+                    if x is None:
+                        break
+                    if isinstance(x, bytes):
+                        await r.data(x)
+                    else:
+                        await r.text(json.loads(x))
+            except Exception as e:
+                self.log(f"remote: files stopped {e!r}")
+            finally:
+                await r.close()
+
+        ch.on("message", q.put_nowait)
+        ch.on("close", lambda: q.put_nowait(None))
+
+        @pc.on("connectionstatechange")
+        async def gone():
+            if pc.connectionState in ("failed", "closed", "disconnected"):
+                q.put_nowait(None)
+
+        if ch.readyState == "open":
+            asyncio.create_task(work())
+        else:
+            ch.on("open", lambda: asyncio.create_task(work()))
 
     async def _pump_mic(self, track, mic):
         """The phone's voice: decoded Opus frames -> 48 kHz mono PCM for the virtual cable."""

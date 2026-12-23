@@ -104,6 +104,7 @@ fun HomeScreen(
                 Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp)); Text("Keyboard", maxLines = 1, softWrap = false)
             }
+            SendButton()
             MicButton()
             Button(
                 onClick = onFloating,

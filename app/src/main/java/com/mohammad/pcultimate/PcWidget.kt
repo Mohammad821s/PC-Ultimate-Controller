@@ -181,6 +181,7 @@ object Widgets {
             "mute", "voldown", "volup", "fullscreen" -> media(key)
             "touchpad" -> service(c, id, PcService.ACTION_TOUCHPAD, null)
             "screen" -> activity(c, id, StreamActivity::class.java, "screen")
+            "paste" -> activity(c, id, PasteActivity::class.java, "paste")
             "customize" -> activity(c, id, WidgetConfigActivity::class.java, "customize")
             "power" -> when {
                 st.connected || st.going.isNotEmpty() || st.armed.isNotEmpty() -> power("shutdown")

@@ -43,6 +43,7 @@ class PcService : Service(), PcClient.Listener {
         const val ACTION_POWER = "power"
         const val ACTION_WAKE = "wake"
         const val ACTION_MIC_OFF = "mic_off"
+        const val ACTION_PASTE = "paste"
         const val EXTRA = "extra"
         private const val CHANNEL = "pc"
         private const val NOTIF_ID = 1
@@ -105,6 +106,7 @@ class PcService : Service(), PcClient.Listener {
                 PcPower.tap(this, a, PcPower.needsConfirm(a) && !extra.endsWith("!"), toast = true)
             }
             ACTION_WAKE -> PcWaker.wake(this) { Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show() }
+            ACTION_PASTE -> PcClient.pasteNow()
             ACTION_MIC_OFF -> stopService(Intent(this, MicService::class.java))
             ACTION_STOP -> {
                 stopSelf()

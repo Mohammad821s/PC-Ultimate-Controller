@@ -48,6 +48,8 @@ class RemoteLink(
     private val onFrame: ((android.graphics.Bitmap) -> Unit)? = null,
     /** microphone mode: only sends this phone's voice (needs the RECORD_AUDIO permission) */
     private val mic: Boolean = false,
+    /** file mode: only carries files (see SendService) */
+    private val files: Boolean = false,
 ) {
     private var voiceSource: AudioSource? = null
     private var voice: AudioTrack? = null
@@ -153,7 +155,7 @@ class RemoteLink(
                 MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
                 RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
             )
-        } else {
+        } else if (!files) {
             fast = peer.createDataChannel("fast", DataChannel.Init().apply { ordered = false; maxRetransmits = 0 })
         }
 
@@ -187,7 +189,7 @@ class RemoteLink(
         offerSent = true
         ws.send(
             JSONObject().put("t", "offer").put("sdp", local.description)
-                .put("mode", if (mic) "mic" else if (screen) "screen" else "control")
+                .put("mode", if (mic) "mic" else if (screen) "screen" else if (files) "files" else "control")
                 .put("token", Prefs.token(ctx)).put("device", Prefs.deviceName(ctx)).toString()
         )
     }
@@ -214,6 +216,12 @@ class RemoteLink(
         val ch = ctl ?: return false
         if (ch.state() != DataChannel.State.OPEN) return false
         return ch.send(DataChannel.Buffer(ByteBuffer.wrap(s.toByteArray(StandardCharsets.UTF_8)), false))
+    }
+
+    fun sendBytes(b: ByteArray, n: Int): Boolean {
+        val ch = ctl ?: return false
+        if (ch.state() != DataChannel.State.OPEN) return false
+        return ch.send(DataChannel.Buffer(ByteBuffer.wrap(b, 0, n), true))
     }
 
     fun sendFast(s: String): Boolean {

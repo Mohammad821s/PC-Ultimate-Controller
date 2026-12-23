@@ -599,6 +599,7 @@ private fun ShortcutStrip() {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Pill("Paste from phone", selected = true, description = "Paste what's copied on this phone") { PhoneClip.paste(ctx) }
         Pill(langLabel(), selected = false, description = "Switch the PC's keyboard language") { PcClient.switchLanguage() }
         for (c in list) {
             Pill(

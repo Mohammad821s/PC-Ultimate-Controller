@@ -57,6 +57,18 @@ class ScreenShotsTest {
         shot("s2_look")
     }
 
+    @Test fun send() {
+        setUp()
+        SendState.result = null
+        SendState.progress = SendProgress("video.mp4", 2, 3, 48_000_000, 120_000_000, 31_000_000)
+        rule.setContent { AppTheme { androidx.compose.material3.Surface { SendPanel() } } }
+        shot("s5_send")
+        SendState.progress = null
+        SendState.result = SendResult(listOf("video.mp4"), clipboard = true, pasted = false)
+        shot("s6_sent")
+        SendState.result = null
+    }
+
     @Test fun home() {
         setUp()
         rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }
