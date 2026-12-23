@@ -1,0 +1,621 @@
+package com.mohammad.pcultimate
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.params.OutputConfiguration
+import android.hardware.camera2.params.SessionConfiguration
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.util.Range
+import android.view.OrientationEventListener
+import android.view.Surface
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString.Companion.toByteString
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/** What the camera screen, the home screen and the widgets show. Changed on the main thread. */
+object CamState {
+    var on by mutableStateOf(false)
+    /** the PC is receiving */
+    var live by mutableStateOf(false)
+    var note by mutableStateOf("")
+    var outside by mutableStateOf(false)
+    /** a program on the PC has the camera open */
+    var used by mutableStateOf(false)
+    var settings by mutableStateOf(CamSettings())
+    var width by mutableStateOf(1280)
+    var height by mutableStateOf(720)
+    var zoom by mutableFloatStateOf(1f)
+    var zoomRange by mutableStateOf(1f to 1f)
+    var light by mutableStateOf(false)
+    var hasLight by mutableStateOf(false)
+    /** bytes sent since it was turned on */
+    var sent by mutableLongStateOf(0L)
+    /** bytes through the internet relay this month */
+    var month by mutableLongStateOf(0L)
+}
+
+/**
+ * This phone as the PC's camera: camera -> H.264 made by the phone's video chip -> the PC, over the home
+ * network or, from anywhere else, over the same introduced connection as the rest of the remote control.
+ * A foreground service, so it goes on while another app is open or the screen is off.
+ */
+class CameraService : Service() {
+    /** Where the pictures go; used on the camera thread only. */
+    private interface Pipe {
+        val max: Int
+        fun text(s: String)
+        fun bytes(b: ByteArray)
+        fun waiting(): Long
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val thread = HandlerThread("phone-camera").apply { start() }
+    private val cam = Handler(thread.looper)
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(5, TimeUnit.SECONDS)
+        .build()
+
+    // main thread only
+    private var ws: WebSocket? = null
+    private var link: RemoteLink? = null
+    private var retries = 0
+    private var started = false
+    private var turning: OrientationEventListener? = null
+    private var wake: PowerManager.WakeLock? = null
+    private var wifi: WifiManager.WifiLock? = null
+    private val startedAt = System.currentTimeMillis()
+
+    // camera thread only
+    private var stopped = false
+    private var pipe: Pipe? = null
+    private var outside = false
+    private var relayed = false
+    private var settings = CamSettings()
+    private var device: CameraDevice? = null
+    private var session: CameraCaptureSession? = null
+    private var cameraId = ""
+    private var sensor = 0
+    private var front = true
+    private var held = 0
+    private var zoom = 1f
+    private var light = false
+    private var range: Range<Int>? = null
+    private var encoder: MediaCodec? = null
+    private var input: Surface? = null
+    private var width = 0
+    private var height = 0
+    private var quality = CamLogic.home[0]
+    private var pace = CamPace(quality.bitrate)
+    private var header = ByteArray(0)
+    private var preview: SurfaceTexture? = null
+    private var previewSurface: Surface? = null
+    private val retired = ArrayList<SurfaceTexture>()
+    /** counts restarts, so late answers of a closed camera are ignored */
+    private var run = 0
+    private var lost = false
+    private var sent = 0L
+    private var uncounted = 0L
+    private var ticks = 0
+
+    private val manager by lazy { getSystemService(CameraManager::class.java) }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (Build.VERSION.SDK_INT >= 30) startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        else startForeground(NOTIFICATION_ID, notification())
+        if (started) return START_NOT_STICKY
+        started = true
+        instance = this
+        val s = CamPrefs.load(this)
+        val away = PcClient.viaRemote || Prefs.host(this).isBlank()
+        CamState.apply {
+            on = true; live = false; used = false; note = CONNECTING; settings = s; outside = away
+            zoom = 1f; light = false; sent = 0; month = CamPrefs.used(this@CameraService)
+        }
+        Widgets.refreshSoon(this)
+        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pcu:camera").apply { acquire() }
+        @Suppress("DEPRECATION")
+        wifi = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "pcu:camera").apply { acquire() }
+        turning = object : OrientationEventListener(this) {
+            override fun onOrientationChanged(degrees: Int) {
+                cam.post {
+                    val now = CamLogic.snap(degrees, held)
+                    if (now != held) { held = now; look() }
+                }
+            }
+        }.also { if (it.canDetectOrientation()) it.enable() }
+        manager.registerAvailabilityCallback(available, cam)
+        cam.post { settings = s; outside = away; restart() }
+        cam.postDelayed(tick, 500)
+        connect()
+        return START_NOT_STICKY
+    }
+
+    // ------------------------------------------------------------ the PC
+
+    private fun canGoRemote() = Prefs.relay(this).isNotBlank() && Prefs.roomId(this).isNotBlank()
+
+    private fun connect() {
+        if (!CamState.on) return
+        if (Prefs.host(this).isBlank() || (PcClient.viaRemote && canGoRemote())) connectRemote() else connectHome()
+    }
+
+    private fun connectHome() {
+        val req = Request.Builder().url("ws://${Prefs.host(this)}:${Prefs.port(this)}").build()
+        ws = http.newWebSocket(req, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                val auth = JSONObject().put("t", "auth").put("token", Prefs.token(this@CameraService))
+                    .put("device", Prefs.deviceName(this@CameraService)).put("mode", "cam")
+                Prefs.pin(this@CameraService).takeIf { it.isNotBlank() }?.let { auth.put("pin", it) }
+                webSocket.send(auth.toString())
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) = onPc(text, false) {
+                object : Pipe {
+                    override val max = 2_000_000
+                    override fun text(s: String) { webSocket.send(s) }
+                    override fun bytes(b: ByteArray) { webSocket.send(b.toByteString()) }
+                    override fun waiting() = webSocket.queueSize()
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+                main.post { if (ws === webSocket) { ws = null; retry() } }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                main.post {
+                    if (ws !== webSocket || !CamState.on) return@post
+                    ws = null
+                    offline()
+                    // not at home (or just left it): go through the internet
+                    if (canGoRemote()) connectRemote() else retry()
+                }
+            }
+        })
+    }
+
+    private fun connectRemote() {
+        lateinit var l: RemoteLink
+        l = RemoteLink(this, Prefs.relay(this), Prefs.roomId(this),
+            onOpen = {},
+            onText = { text ->
+                onPc(text, true) {
+                    object : Pipe {
+                        override val max = 16 * 1024 - 1
+                        override fun text(s: String) { l.sendCtl(s) }
+                        override fun bytes(b: ByteArray) { l.sendBytes(b, b.size) }
+                        override fun waiting() = l.waiting()
+                    }
+                }
+            },
+            onClosed = closed@{ why, fatal ->
+                if (link !== l) return@closed
+                link = null
+                if (fatal) fail(why) else retry()
+            },
+            camera = true)
+        link = l
+        l.start()
+    }
+
+    private fun onPc(text: String, away: Boolean, open: () -> Pipe) {
+        val j = try { JSONObject(text) } catch (e: Exception) { return }
+        when (j.optString("t")) {
+            "cam_ready" -> {
+                cam.post {
+                    if (stopped) return@post
+                    pipe = open()
+                    look()
+                    if (outside != away) { outside = away; main.post { CamState.outside = away } }
+                    if (CamLogic.quality(away, id(away)) != quality) restart() else { pace = CamPace(quality.bitrate); setRate(); fullPicture() }
+                }
+                main.post { retries = 0; CamState.live = true; CamState.note = ""; showNotification() }
+            }
+            "cam_key" -> cam.post { fullPicture() }
+            "cam_stat" -> {
+                val used = j.optBoolean("used")
+                val relay = away && j.optString("route") == "relay"
+                cam.post { relayed = relay }
+                main.post { if (CamState.live) CamState.used = used }
+            }
+            "cam_off" -> fail("Another phone is the PC's camera now")
+            "cam_error" -> fail(when (j.optString("reason")) {
+                "mac" -> "The camera works with Windows PCs for now"
+                "no_driver" -> "Your PC couldn't add the camera. Restart the PC app as administrator"
+                else -> OLD_PC
+            })
+            "auth_fail" -> fail("Your PC didn't accept this phone")
+            "pair_wait" -> main.post { CamState.note = "Approve this phone on your PC" }
+            "hello" -> fail(OLD_PC)
+        }
+    }
+
+    private fun offline() {
+        cam.post { pipe = null }
+        CamState.live = false; CamState.used = false
+        CamState.note = if (started && retries > 0) RECONNECTING else CONNECTING
+    }
+
+    /** The network changed or dropped: keep trying until the camera is turned off. */
+    private fun retry() {
+        if (!CamState.on) return
+        retries++
+        offline()
+        showNotification()
+        main.postDelayed({ if (ws == null && link == null) connect() }, minOf(2000L * retries, 15000L))
+    }
+
+    // ------------------------------------------------------------ changes from the camera screen (main thread)
+
+    fun change(s: CamSettings) {
+        val old = CamState.settings
+        CamState.settings = s
+        CamPrefs.save(this, s)
+        if (s.front != old.front) { CamState.light = false; CamState.zoom = 1f }
+        cam.post {
+            val again = s.front != settings.front || CamLogic.quality(outside, if (outside) s.outside else s.home) != quality
+            if (s.front != settings.front) { zoom = 1f; light = false }
+            settings = s
+            if (again) restart() else look()
+        }
+    }
+
+    fun zoom(v: Float) { CamState.zoom = v; cam.post { zoom = v; repeat() } }
+    fun light(v: Boolean) { CamState.light = v; cam.post { light = v; repeat() } }
+
+    /** The picture on the phone's own screen, or null when that screen closes. [t] is released here afterwards. */
+    fun preview(t: SurfaceTexture?) {
+        cam.post {
+            if (stopped) return@post
+            preview?.let { retired.add(it) }
+            previewSurface?.release()
+            previewSurface = null
+            preview = t
+            if (device != null) begin()
+        }
+    }
+
+    // ------------------------------------------------------------ camera (its own thread from here on)
+
+    private fun id(away: Boolean) = if (away) settings.outside else settings.home
+
+    private fun look() {
+        val rot = CamLogic.rotation(sensor, front, held, settings.turn)
+        pipe?.text(JSONObject().put("t", "cam").put("rot", rot).put("mirror", settings.mirror).put("fill", settings.fill).toString())
+    }
+
+    private val available = object : CameraManager.AvailabilityCallback() {
+        override fun onCameraAvailable(id: String) { if (lost && !stopped && id == cameraId) restart() }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun restart() {
+        closeCamera()
+        if (stopped) return
+        lost = false
+        val mine = ++run
+        try {
+            val want = if (settings.front) CameraMetadata.LENS_FACING_FRONT else CameraMetadata.LENS_FACING_BACK
+            val ids = manager.cameraIdList
+            cameraId = ids.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == want }
+                ?: ids.firstOrNull() ?: return fail("This phone has no camera")
+            val about = manager.getCameraCharacteristics(cameraId)
+            front = about.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT
+            sensor = about.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            quality = CamLogic.quality(outside, id(outside))
+            val sizes = about.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?.getOutputSizes(SurfaceTexture::class.java)?.map { it.width to it.height }.orEmpty()
+            CamLogic.size(sizes, quality.height).let { width = it.first; height = it.second }
+            range = CamLogic.fpsRange(about.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                .orEmpty().map { it.lower to it.upper }, quality.fps)?.let { Range(it.first, it.second) }
+            val zooms = if (Build.VERSION.SDK_INT >= 30) about.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) else null
+            val flash = about.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            val w = width; val h = height
+            main.post {
+                CamState.width = w; CamState.height = h; CamState.hasLight = flash
+                CamState.zoomRange = if (zooms == null) 1f to 1f else zooms.lower to minOf(zooms.upper, 10f)
+            }
+            startEncoder()
+            look()
+            manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                override fun onOpened(d: CameraDevice) {
+                    if (mine != run || stopped) { d.close(); return }
+                    device = d
+                    begin()
+                }
+                override fun onDisconnected(d: CameraDevice) { d.close(); if (mine == run) taken() }
+                override fun onError(d: CameraDevice, error: Int) { d.close(); if (mine == run) taken() }
+            }, cam)
+        } catch (e: Exception) {
+            taken()
+        }
+    }
+
+    /** Another app is using the camera; it is opened again as soon as it is free. */
+    private fun taken() {
+        closeCamera()
+        lost = true
+        main.post { if (CamState.on) CamState.note = "Another app is using the camera" }
+    }
+
+    /** Starts (or restarts) the pictures of the open camera, with or without the phone's own screen. */
+    private fun begin() {
+        val d = device ?: return
+        val to = input ?: return
+        val mine = run
+        try {
+            val out = arrayListOf(to)
+            preview?.let {
+                it.setDefaultBufferSize(width, height)
+                out.add(previewSurface ?: Surface(it).also { s -> previewSurface = s })
+            }
+            d.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, out.map { OutputConfiguration(it) },
+                { r -> cam.post(r) }, object : CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(s: CameraCaptureSession) {
+                        if (mine != run || device !== d) { s.close(); return }
+                        session = s
+                        dropRetired()
+                        repeat()
+                        main.post { if (CamState.live || CamState.note == "Another app is using the camera") CamState.note = if (CamState.live) "" else CONNECTING }
+                    }
+                    override fun onConfigureFailed(s: CameraCaptureSession) { if (mine == run) fail("Couldn't start the camera") }
+                }))
+        } catch (e: Exception) {
+            taken()
+        }
+    }
+
+    private fun repeat() {
+        val s = session ?: return
+        try {
+            val b = s.device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+            input?.let { b.addTarget(it) }
+            previewSurface?.let { b.addTarget(it) }
+            b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+            range?.let { b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+            if (Build.VERSION.SDK_INT >= 30 && zoom != 1f) b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
+            b.set(CaptureRequest.FLASH_MODE, if (light) CameraMetadata.FLASH_MODE_TORCH else CameraMetadata.FLASH_MODE_OFF)
+            s.setRepeatingRequest(b.build(), null, cam)
+        } catch (e: Exception) {
+            // the camera is just being closed or replaced; that path reports itself
+        }
+    }
+
+    private fun closeCamera() {
+        run++
+        try { session?.close() } catch (_: Exception) {}
+        session = null
+        device?.close()
+        device = null
+        val e = encoder
+        encoder = null
+        try { e?.stop() } catch (_: Exception) {}
+        e?.release()
+        input?.release()
+        input = null
+        dropRetired()
+    }
+
+    private fun dropRetired() { retired.forEach { it.release() }; retired.clear() }
+
+    // ------------------------------------------------------------ video
+
+    private fun startEncoder() {
+        header = ByteArray(0)
+        pace = CamPace(quality.bitrate)
+        fun format(full: Boolean) = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, quality.bitrate)
+            setInteger(MediaFormat.KEY_FRAME_RATE, quality.fps)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 4)
+            if (!full) return@apply
+            setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
+            setInteger(MediaFormat.KEY_LATENCY, 1)
+            setInteger(MediaFormat.KEY_PRIORITY, 0)
+            setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+            // the camera may run at 30 when 24 was asked for
+            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, quality.fps.toFloat())
+        }
+        for (full in listOf(true, false)) {
+            val e = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            try {
+                e.setCallback(video, cam)
+                e.configure(format(full), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                input = e.createInputSurface()
+                e.start()
+                encoder = e
+                return
+            } catch (x: Exception) {
+                e.release()
+                input?.release(); input = null
+                if (!full) throw x
+            }
+        }
+    }
+
+    private val video = object : MediaCodec.Callback() {
+        override fun onInputBufferAvailable(c: MediaCodec, i: Int) {}
+        override fun onOutputFormatChanged(c: MediaCodec, f: MediaFormat) {}
+        override fun onError(c: MediaCodec, e: MediaCodec.CodecException) {
+            if (c === encoder) { closeCamera(); cam.postDelayed({ if (device == null) restart() }, 500) }
+        }
+
+        override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) {
+            if (c !== encoder) return
+            try {
+                val b = c.getOutputBuffer(i)
+                if (b != null && info.size > 0) {
+                    b.position(info.offset); b.limit(info.offset + info.size)
+                    val data = ByteArray(info.size).also { b.get(it) }
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) header = data
+                    else send(data, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
+                }
+                c.releaseOutputBuffer(i, false)
+            } catch (_: IllegalStateException) {
+                // stopped meanwhile
+            }
+        }
+    }
+
+    private fun send(data: ByteArray, key: Boolean) {
+        val to = pipe ?: return
+        if (!pace.allow(to.waiting(), key)) return
+        val whole = if (key) header + data else data
+        CamLogic.pieces(whole, key, to.max).forEach { to.bytes(it) }
+        sent += whole.size
+        if (relayed) uncounted += whole.size
+    }
+
+    private fun fullPicture() = parameter(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
+    private fun setRate() = parameter(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, pace.bitrate)
+    private fun parameter(key: String, v: Int) {
+        try { encoder?.setParameters(Bundle().apply { putInt(key, v) }) } catch (_: IllegalStateException) {}
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            cam.postDelayed(this, 500)
+            pipe?.let {
+                val waiting = it.waiting()
+                if (pace.tick(waiting)) setRate()
+                if (pace.wantsKey(waiting)) fullPicture()
+            }
+            if (++ticks % 2 != 0) return
+            if (ticks % 10 == 0) count()
+            val total = sent
+            val month = CamPrefs.used(this@CameraService) + uncounted
+            main.post { CamState.sent = total; CamState.month = month }
+        }
+    }
+
+    private fun count() { CamPrefs.addUsed(this, uncounted); uncounted = 0 }
+
+    // ------------------------------------------------------------ the end
+
+    private fun fail(text: String) {
+        main.post {
+            if (CamState.on) {
+                CamState.on = false
+                CamState.live = false
+                Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+                stopSelf()
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        CamState.on = false; CamState.live = false; CamState.used = false; CamState.light = false
+        Widgets.refreshSoon(this)
+        main.removeCallbacksAndMessages(null)
+        turning?.disable()
+        manager.unregisterAvailabilityCallback(available)
+        ws?.close(1000, null)
+        ws = null
+        link?.close()
+        link = null
+        cam.post {
+            stopped = true
+            pipe = null
+            closeCamera()
+            previewSurface?.release()
+            preview = null // still on screen: its view lets go of it
+            count()
+            thread.quitSafely()
+        }
+        try { wake?.release(); wifi?.release() } catch (_: RuntimeException) {}
+        super.onDestroy()
+    }
+
+    private fun showNotification() {
+        if (CamState.on) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "Camera", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { setSound(null, null); enableVibration(false) }
+        )
+        val open = PendingIntent.getActivity(this, 0, Intent(this, CameraActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(
+            this, 0, Intent(this, CameraService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
+        )
+        val b = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_camera)
+            .setContentTitle(if (CamState.live) "Your camera is live on the PC" else "Camera on, connecting to your PC")
+            .setContentIntent(open)
+            .setOnlyAlertOnce(true)
+            .setUsesChronometer(true)
+            .setWhen(startedAt)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Turn off", stop).build())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return b.build()
+    }
+
+    companion object {
+        private const val CHANNEL = "camera_on"
+        private const val NOTIFICATION_ID = 11
+        private const val ACTION_STOP = "stop"
+        private const val CONNECTING = "Connecting to your PC"
+        private const val RECONNECTING = "Reconnecting to your PC"
+        private const val OLD_PC = "Update the PC app to use the camera"
+
+        /** Main thread only. */
+        var instance: CameraService? = null
+            private set
+
+        fun allowed(c: Context) = c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+        fun start(c: Context) {
+            if (!CamState.on) c.startForegroundService(Intent(c, CameraService::class.java))
+        }
+
+        fun stop(c: Context) { c.stopService(Intent(c, CameraService::class.java)) }
+    }
+}

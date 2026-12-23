@@ -181,6 +181,7 @@ object Widgets {
             "mute", "voldown", "volup", "fullscreen" -> media(key)
             "touchpad" -> service(c, id, PcService.ACTION_TOUCHPAD, null)
             "screen" -> activity(c, id, StreamActivity::class.java, "screen")
+            "camera" -> activity(c, id, CameraActivity::class.java, "camera")
             "paste" -> activity(c, id, PasteActivity::class.java, "paste")
             "customize" -> activity(c, id, WidgetConfigActivity::class.java, "customize")
             "power" -> when {
@@ -374,6 +375,7 @@ object Widgets {
                 else -> Look(a.label, a.icon)
             }
             "mic" -> if (st.micOn) Look("Mic on", a.icon, red) else Look(a.label, a.icon)
+            "camera" -> if (CamState.on) Look("Camera on", a.icon, red) else Look(a.label, a.icon)
             "touchpad" -> Look(a.label, a.icon, color = x.col.accentText, dim = !st.live)
             else -> Look(a.label, a.icon, dim = !st.live && key != "app" && key != "customize")
         }

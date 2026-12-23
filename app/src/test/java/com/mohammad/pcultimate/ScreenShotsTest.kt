@@ -3,6 +3,7 @@ package com.mohammad.pcultimate
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -67,6 +68,17 @@ class ScreenShotsTest {
         SendState.result = SendResult(listOf("video.mp4"), clipboard = true, pasted = false)
         shot("s6_sent")
         SendState.result = null
+    }
+
+    @Test fun camera() {
+        setUp()
+        CamState.live = true; CamState.on = true; CamState.zoomRange = 0.6f to 10f; CamState.hasLight = true; CamState.used = true
+        CamState.sent = 84_000_000; CamState.settings = CamSettings(mirror = true)
+        rule.setContent { AppTheme { CameraScreen({}, {}, {}, {}, {}) { androidx.compose.foundation.layout.Box(it.then(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF45505E)))) } } }
+        shot("s7_camera")
+        CamState.outside = true; CamState.used = false; CamState.month = 3_400_000_000
+        shot("s8_camera_outside")
+        CamState.live = false; CamState.on = false; CamState.outside = false; CamState.month = 0
     }
 
     @Test fun home() {

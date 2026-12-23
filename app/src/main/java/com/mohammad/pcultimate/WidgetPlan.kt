@@ -20,6 +20,7 @@ object WidgetActions {
         WidgetAction("power", "Shut down", R.drawable.ic_power),
         WidgetAction("screen", "PC screen", R.drawable.ic_screen),
         WidgetAction("mic", "Mic", R.drawable.ic_mic),
+        WidgetAction("camera", "Camera", R.drawable.ic_camera),
         WidgetAction("paste", "Paste to PC", R.drawable.ic_paste),
         WidgetAction("screen_off", "Screen off", R.drawable.ic_screen_off),
         WidgetAction("sleep", "Sleep", R.drawable.ic_sleep),

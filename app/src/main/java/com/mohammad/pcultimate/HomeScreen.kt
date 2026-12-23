@@ -96,19 +96,17 @@ fun HomeScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { showKeyboard = true },
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.size(52.dp),
                 shape = RoundedCornerShape(16.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp),
+                contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)
-            ) {
-                Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp)); Text("Keyboard", maxLines = 1, softWrap = false)
-            }
+            ) { Icon(painterResource(R.drawable.ic_keyboard), "Keyboard", Modifier.size(22.dp)) }
             SendButton()
             MicButton()
+            CameraButton()
             Button(
                 onClick = onFloating,
-                modifier = Modifier.weight(1.15f).height(52.dp),
+                modifier = Modifier.weight(1f).height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp)
             ) {

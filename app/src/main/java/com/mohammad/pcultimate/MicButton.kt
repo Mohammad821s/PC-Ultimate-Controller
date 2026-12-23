@@ -34,6 +34,25 @@ internal fun rememberMicToggle(): () -> Unit {
     }
 }
 
+/** Opens the camera screen; red while the PC can see this phone's camera. */
+@Composable
+internal fun CameraButton() {
+    val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    Button(
+        onClick = { ctx.startActivity(android.content.Intent(ctx, CameraActivity::class.java)) },
+        modifier = Modifier.size(52.dp),
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (CamState.on) MicRed else cs.surface,
+            contentColor = if (CamState.on) Color.White else cs.onSurface
+        )
+    ) {
+        Icon(painterResource(R.drawable.ic_camera), if (CamState.on) "PC camera, on" else "Use this phone as the PC camera", Modifier.size(22.dp))
+    }
+}
+
 /** Red while the phone's voice is going to the PC. */
 @Composable
 internal fun MicButton() {

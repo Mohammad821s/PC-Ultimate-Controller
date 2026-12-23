@@ -22,7 +22,7 @@ try:
 except Exception:  # pragma: no cover
     AVAILABLE = False
 
-MAX_PEERS = 6  # one phone can use four: control, screen, microphone and files
+MAX_PEERS = 8  # one phone can use five: control, screen, microphone, camera and files
 TURN_REFRESH_S = 5 * 3600
 
 
@@ -68,6 +68,8 @@ class RemoteAgent:
         self.mic_factory = None
         # (async send(dict)) -> transfer.Receiver, for a phone sending files
         self.file_receiver = None
+        # async (name, send, close) -> object with .feed(str|bytes), .route, .close(), or None when it said why not
+        self.cam_factory = None
         self.ws = None
         # optional hooks set by the server: called when the relay connection opens / for other relay messages
         self.on_online = None
@@ -230,6 +232,9 @@ class RemoteAgent:
             if m.get("mode") == "files" and self.file_receiver is not None:
                 self._receive_files(ch, pc)
                 return
+            if m.get("mode") == "cam" and self.cam_factory is not None:
+                self._receive_camera(ch, pc, name)
+                return
             if mic is not None:
                 # nothing to control here, only tell the phone its voice is being played
                 def mic_open():
@@ -293,7 +298,7 @@ class RemoteAgent:
             if st == "connected":
                 kind = await self._route(pc)
                 what = "screen" if screen is not None else "microphone" if mic is not None else \
-                    "files" if m.get("mode") == "files" else "control"
+                    {"files": "files", "cam": "camera"}.get(m.get("mode"), "control")
                 self.log(f"remote: {name} connected, {what} ({kind})")
             if st in ("failed", "closed", "disconnected"):
                 await self._drop(sid, pc, clients, media)
@@ -354,6 +359,48 @@ class RemoteAgent:
             asyncio.create_task(work())
         else:
             ch.on("open", lambda: asyncio.create_task(work()))
+
+    def _receive_camera(self, ch, pc, name):
+        """The phone's camera. The pictures are only queued here; decoding has its own thread."""
+        state = {"session": None}
+
+        async def send(msg):
+            if ch.readyState == "open":
+                ch.send(json.dumps(msg))
+
+        async def end():
+            if state["session"] is not None:
+                session, state["session"] = state["session"], None
+                await asyncio.get_running_loop().run_in_executor(None, session.close)
+
+        async def start():
+            session = await self.cam_factory(name, send, pc.close)
+            if session is None:
+                return
+            session.route = await self._route(pc)
+            state["session"] = session
+            if pc.connectionState in ("failed", "closed", "disconnected"):
+                await end()
+
+        def message(msg):
+            if state["session"] is not None:
+                try:
+                    state["session"].feed(msg)
+                except Exception as e:
+                    self.log(f"remote: camera {e!r}")
+
+        ch.on("message", message)
+        ch.on("close", lambda: asyncio.ensure_future(end()))
+
+        @pc.on("connectionstatechange")
+        async def gone():
+            if pc.connectionState in ("failed", "closed", "disconnected"):
+                await end()
+
+        if ch.readyState == "open":
+            asyncio.ensure_future(start())
+        else:
+            ch.on("open", lambda: asyncio.ensure_future(start()))
 
     async def _pump_mic(self, track, mic):
         """The phone's voice: decoded Opus frames -> 48 kHz mono PCM for the virtual cable."""

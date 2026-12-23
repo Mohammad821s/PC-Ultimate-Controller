@@ -84,7 +84,7 @@ jobs:
           --exclude-module macos
           --collect-all winrt --collect-all uiautomation --collect-submodules comtypes --collect-submodules pycaw
           --collect-all aiortc --collect-all av --collect-all aioice --collect-all pylibsrtp --collect-all google_crc32c
-          --collect-data soundcard
+          --collect-data soundcard --add-data "camera;camera"
           server.py
       - name: Installer
         run: |
