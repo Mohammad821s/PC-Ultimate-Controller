@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -52,13 +53,14 @@ class MicService : Service() {
     private var link: RemoteLink? = null
     private var retries = 0
     private var started = false
+    private val startedAt = System.currentTimeMillis()
     @Volatile private var recording: WebSocket? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
-        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        startForeground(NOTIFICATION_ID, notification(LIVE), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         if (started) return START_NOT_STICKY
         started = true
         MicState.on = true
@@ -85,7 +87,7 @@ class MicService : Service() {
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 when (type(text)) {
-                    "mic_ready" -> { main.post { retries = 0 }; record(webSocket) }
+                    "mic_ready" -> { connected(); record(webSocket) }
                     "mic_error" -> fail("Install VB-CABLE on your PC first (vb-audio.com/Cable)")
                     "auth_fail" -> fail("Your PC didn't accept this phone")
                     "pair_wait" -> say("Approve this phone on your PC")
@@ -96,7 +98,12 @@ class MicService : Service() {
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 webSocket.close(1000, null)
                 if (recording === webSocket) recording = null
-                main.post { if (ws === webSocket) fail("The microphone was turned off on the PC") }
+                main.post {
+                    if (ws !== webSocket) return@post
+                    // 1000: the PC ended it on purpose (another phone took over); anything else, it restarted
+                    if (code == 1000) fail("The microphone was turned off on the PC")
+                    else { ws = null; retry() }
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -105,7 +112,7 @@ class MicService : Service() {
                     if (ws !== webSocket || !MicState.on) return@post
                     ws = null
                     // not at home (or just left it): go through the internet
-                    if (canGoRemote()) connectRemote() else retry("Can't reach your PC")
+                    if (canGoRemote()) connectRemote() else retry()
                 }
             }
         })
@@ -117,24 +124,34 @@ class MicService : Service() {
             onOpen = {},
             onText = { text ->
                 when (type(text)) {
-                    "mic_ready" -> main.post { retries = 0 }
+                    "mic_ready" -> connected()
                     "hello" -> fail(OLD_PC)
                 }
             },
             onClosed = closed@{ why, fatal ->
                 if (link !== l) return@closed
                 link = null
-                if (fatal) fail(why) else retry(why)
+                if (fatal) fail(why) else retry()
             },
             mic = true)
         link = l
         l.start()
     }
 
-    /** The network changed or dropped: try again a few times before giving up. */
-    private fun retry(why: String) {
-        if (++retries > 5) { fail(why); return }
-        main.postDelayed({ if (ws == null && link == null) connect() }, 2000)
+    /** The network changed or dropped: keep trying until the user turns the mic off. */
+    private fun retry() {
+        if (!MicState.on) return
+        retries++
+        show("Mic on, reconnecting to your PC…")
+        main.postDelayed({ if (ws == null && link == null) connect() }, minOf(2000L * retries, 15000L))
+    }
+
+    private fun connected() {
+        main.post { retries = 0; show(LIVE) }
+    }
+
+    private fun show(title: String) {
+        if (MicState.on) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(title))
     }
 
     private fun type(text: String) = try { JSONObject(text).optString("t") } catch (e: Exception) { "" }
@@ -192,25 +209,38 @@ class MicService : Service() {
         super.onDestroy()
     }
 
-    private fun notification(): Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Microphone", NotificationManager.IMPORTANCE_LOW)
+    private fun notification(title: String): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.deleteNotificationChannel("mic") // the old, easy to miss one
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Microphone", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { setSound(null, null); enableVibration(false) }
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val stop = PendingIntent.getService(
             this, 0, Intent(this, MicService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
         )
-        return Notification.Builder(this, CHANNEL)
+        val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle("Your mic is live on the PC")
+            .setContentTitle(title)
+            .setContentIntent(open)
+            .setOnlyAlertOnce(true)
+            .setUsesChronometer(true)
+            .setWhen(startedAt)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
-            .build()
+            .addAction(Notification.Action.Builder(null, "Turn off", stop).build())
+        // Android 12+ otherwise holds a service's notification back for 10 seconds
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return b.build()
     }
 
     companion object {
         private const val RATE = 48000
         private const val CHUNK = 1920 // 20 ms
-        private const val CHANNEL = "mic"
+        private const val CHANNEL = "mic_on"
+        private const val LIVE = "Your mic is live on the PC"
         private const val NOTIFICATION_ID = 7
         private const val ACTION_STOP = "stop"
         private const val OLD_PC = "Update the PC app to use the microphone"
@@ -223,7 +253,11 @@ class MicService : Service() {
             if (MicState.on) { c.stopService(i); return }
             if (Prefs.host(c).isBlank() && Prefs.roomId(c).isBlank())
                 Toast.makeText(c, "Set up your PC first", Toast.LENGTH_LONG).show()
-            else c.startForegroundService(i)
+            else {
+                if (!c.getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+                    Toast.makeText(c, "Turn on notifications to see when the mic is on", Toast.LENGTH_LONG).show()
+                c.startForegroundService(i)
+            }
         }
     }
 }

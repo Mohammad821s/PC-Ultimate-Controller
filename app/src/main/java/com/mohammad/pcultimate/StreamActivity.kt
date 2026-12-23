@@ -210,14 +210,17 @@ class StreamActivity : ComponentActivity() {
             // square corners: rounded ones hid the edges of the PC screen (taskbar corners, close buttons)
             Picture(Modifier.fillMaxWidth().aspectRatio(ratio.coerceIn(0.5f, 3f)), rounded = false)
             TouchpadPanel(Modifier.weight(1f))
-            Button(
-                onClick = { keyboard = true },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)
-            ) {
-                Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp)); Text("Keyboard")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { keyboard = true },
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)
+                ) {
+                    Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp)); Text("Keyboard")
+                }
+                MicButton()
             }
         }
         if (keyboard) KeyboardSheet { keyboard = false }
@@ -240,6 +243,7 @@ class StreamActivity : ComponentActivity() {
     @Composable
     private fun FloatingControls(onKeyboard: () -> Unit) {
         val density = androidx.compose.ui.platform.LocalDensity.current
+        val toggleMic = rememberMicToggle()
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val maxW = with(density) { maxWidth.toPx() }
             val maxH = with(density) { maxHeight.toPx() }
@@ -275,7 +279,7 @@ class StreamActivity : ComponentActivity() {
                     .size(46.dp)
                     .graphicsLayerAlpha(alpha)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.6f))
+                    .background(if (MicState.on) MicRed.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.6f))
                     .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                     .pointerInput(maxW, maxH) {
                         detectDragGestures(
@@ -303,13 +307,13 @@ class StreamActivity : ComponentActivity() {
                     androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(180), initialScale = 0.92f),
                 exit = fadeOut(androidx.compose.animation.core.tween(120)),
                 modifier = Modifier.offset {
-                    val panelW = with(density) { 300.dp.toPx() }
+                    val panelW = with(density) { 330.dp.toPx() }
                     val px = if (right) restX - panelW - with(density) { 8.dp.toPx() } else restX + size + with(density) { 8.dp.toPx() }
                     androidx.compose.ui.unit.IntOffset(px.toInt(), (y - with(density) { 2.dp.toPx() }).toInt())
                 }
             ) {
                 Column(
-                    Modifier.width(300.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xE614161B))
+                    Modifier.width(330.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xE614161B))
                         .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -322,6 +326,8 @@ class StreamActivity : ComponentActivity() {
                                 client.setAudio(!StreamState.audioOn); poke++
                             }
                         }
+                        OverlayButton(R.drawable.ic_mic, MicState.label,
+                            background = if (MicState.on) MicRed else Color.Transparent) { toggleMic(); poke++ }
                         OverlayButton(R.drawable.ic_pip, "Small window") { open = false; enterPip() }
                         Spacer(Modifier.weight(1f))
                         QualityButton(dark = true)
@@ -337,8 +343,9 @@ class StreamActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun OverlayButton(icon: Int, label: String, onClick: () -> Unit) {
-        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    private fun OverlayButton(icon: Int, label: String, background: Color = Color.Transparent, onClick: () -> Unit) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(background).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), label, Modifier.size(20.dp), tint = Color.White)
         }
     }
