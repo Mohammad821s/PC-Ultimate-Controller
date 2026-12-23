@@ -49,7 +49,7 @@ internal fun CameraButton() {
             contentColor = if (CamState.on) Color.White else cs.onSurface
         )
     ) {
-        Icon(painterResource(R.drawable.ic_camera), if (CamState.on) "PC camera, on" else "Use this phone as the PC camera", Modifier.size(22.dp))
+        Icon(painterResource(R.drawable.ic_camera), if (CamState.on) "PC camera, on" else "Use this phone as the PC camera", Modifier.size(20.dp))
     }
 }
 

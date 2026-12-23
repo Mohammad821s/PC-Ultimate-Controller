@@ -10,22 +10,29 @@ import android.view.TextureView
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,11 +40,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /** This phone as the PC's camera: opening it turns the camera on; leaving it keeps the camera on until "Turn off". */
 class CameraActivity : ComponentActivity() {
     private var texture: SurfaceTexture? = null
+    private var full by mutableStateOf(false)
     private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) begin() else {
             Toast.makeText(this, "Allow the camera for PC Ultimate Controller to use it on your PC", Toast.LENGTH_LONG).show()
@@ -55,12 +67,15 @@ class CameraActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             AppTheme {
+                BackHandler(enabled = full) { fill(false) }
                 CameraScreen(
                     onBack = { finish() },
                     onStop = { if (CamState.on) { CameraService.stop(this); finish() } else begin() },
                     onChange = { CameraService.instance?.change(it) },
                     onZoom = { CameraService.instance?.zoom(it) },
                     onLight = { CameraService.instance?.light(it) },
+                    onHands = { CameraService.instance?.hands(it) },
+                    full = full, onFull = { fill(it) },
                 ) { Preview(it) }
             }
         }
@@ -68,6 +83,14 @@ class CameraActivity : ComponentActivity() {
             Toast.makeText(this, "Set up your PC first", Toast.LENGTH_LONG).show()
             finish()
         } else if (CameraService.allowed(this)) begin() else ask.launch(Manifest.permission.CAMERA)
+    }
+
+    /** The picture alone on the whole screen, or the normal screen with every control. */
+    private fun fill(on: Boolean) {
+        full = on
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (on) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
     }
 
     private fun begin() {
@@ -115,14 +138,18 @@ internal fun CameraScreen(
     onChange: (CamSettings) -> Unit,
     onZoom: (Float) -> Unit,
     onLight: (Boolean) -> Unit,
+    onHands: (Boolean) -> Unit = {},
+    full: Boolean = false,
+    onFull: (Boolean) -> Unit = {},
     preview: @Composable (Modifier) -> Unit,
 ) {
     val s = CamState.settings
     Column(
-        Modifier.fillMaxSize().background(Ink).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().background(Ink).then(
+            if (full) Modifier else Modifier.statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!full) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape).combinedClickableCompat(onBack).semantics { contentDescription = "Back, the camera stays on" },
                 contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_arrow_back), null, Modifier.size(22.dp), tint = Color.White) }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -136,11 +163,24 @@ internal fun CameraScreen(
                     style = MaterialTheme.typography.bodySmall, color = Soft
                 )
             }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Panel).combinedClickableCompat { onFull(true) }.semantics { contentDescription = "Full screen" },
+                contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_fullscreen), null, Modifier.size(20.dp), tint = Color.White) }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            preview(Modifier.aspectRatio(CamState.height / CamState.width.toFloat(), matchHeightConstraintsFirst = true).clip(RoundedCornerShape(22.dp)))
+        // the same place in both modes, so the picture goes on while switching
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+            val shape = CamState.height / CamState.width.toFloat()
+            // normal: the whole picture; full screen: no black edges
+            val byHeight = (maxWidth / maxHeight > shape) != full
+            val w = if (byHeight) maxHeight * shape else maxWidth
+            Box(Modifier.requiredSize(w, w / shape).clip(RoundedCornerShape(if (full) 0.dp else 22.dp))) {
+                preview(Modifier.fillMaxSize())
+                HandLines(Modifier.fillMaxSize())
+            }
+            CommandShown(Modifier.align(Alignment.TopCenter).padding(top = if (full) 72.dp else 14.dp))
+            if (full) FullControls(s, onChange, onLight, onHands, onFull)
         }
+        if (full) return@Column
 
         val (near, far) = CamState.zoomRange
         if (far > near) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -167,6 +207,19 @@ internal fun CameraScreen(
             Tool(R.drawable.ic_turn, if (s.turn == 0) "Turn" else "${s.turn}°", null, m) { onChange(s.copy(turn = (s.turn + 90) % 360)) }
             Tool(R.drawable.ic_fill, "Fill", s.fill, m) { onChange(s.copy(fill = !s.fill)) }
             Tool(R.drawable.ic_light, "Light", CamState.light, m, enabled = CamState.hasLight) { onLight(!CamState.light) }
+            Tool(R.drawable.ic_hand, "Hands", CamState.hands, m, enabled = CamState.on) { onHands(!CamState.hands) }
+        }
+
+        if (CamState.hands) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+                .toggleable(CamState.commands, role = Role.Switch) { CamState.commands = it }.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Hand commands", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                Text("Pinch: click. Open palm: play or pause. Thumb up or down: volume.", style = MaterialTheme.typography.bodySmall, color = Soft)
+            }
+            Switch(checked = CamState.commands, onCheckedChange = null)
         }
 
         val list = if (CamState.outside) CamLogic.outside else CamLogic.home
@@ -198,6 +251,51 @@ internal fun CameraScreen(
             onClick = onStop, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MicRed, contentColor = Color.White)
         ) { Text(if (CamState.on) "Turn off camera" else "Turn on camera") }
+    }
+}
+
+/** The lines on the fingers and the dots on the joints. */
+@Composable
+private fun HandLines(modifier: Modifier) {
+    val line = MaterialTheme.colorScheme.primary
+    Canvas(modifier) {
+        val j = CamState.joints ?: return@Canvas
+        fun at(i: Int) = Offset(j[i * 2] * size.width, j[i * 2 + 1] * size.height)
+        HandLogic.lines.forEach { (a, b) -> drawLine(line, at(a), at(b), 3.dp.toPx(), StrokeCap.Round) }
+        for (i in 0..20) {
+            drawCircle(Color.White, (if (i % 4 == 0) 5.5.dp else 4.dp).toPx(), at(i))
+            drawCircle(line, (if (i % 4 == 0) 3.dp else 2.dp).toPx(), at(i))
+        }
+    }
+}
+
+/** Says for a moment which command the hand just gave. */
+@Composable
+private fun CommandShown(modifier: Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    val count = CamState.commandCount
+    val first = remember { count }
+    LaunchedEffect(count) { if (count != first) { shown = true; delay(1000); shown = false } }
+    val what = CamState.command
+    if (shown && what != null) Text(what.label, modifier.clip(CircleShape).background(Ink.copy(alpha = 0.8f)).padding(horizontal = 18.dp, vertical = 9.dp),
+        style = MaterialTheme.typography.titleSmall, color = Color.White)
+}
+
+/** Full screen: a tap on the picture hides or shows these. */
+@Composable
+private fun BoxScope.FullControls(
+    s: CamSettings, onChange: (CamSettings) -> Unit, onLight: (Boolean) -> Unit, onHands: (Boolean) -> Unit, onFull: (Boolean) -> Unit
+) {
+    var visible by remember { mutableStateOf(true) }
+    Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Show or hide the controls") { visible = !visible })
+    if (!visible) return
+    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).clip(RoundedCornerShape(22.dp)).background(Ink.copy(alpha = 0.72f)).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val m = Modifier.width(64.dp)
+        Tool(R.drawable.ic_flip_cam, if (s.front) "Front" else "Back", null, m) { onChange(s.copy(front = !s.front)) }
+        Tool(R.drawable.ic_light, "Light", CamState.light, m, enabled = CamState.hasLight) { onLight(!CamState.light) }
+        Tool(R.drawable.ic_hand, "Hands", CamState.hands, m, enabled = CamState.on) { onHands(!CamState.hands) }
+        Tool(R.drawable.ic_fullscreen_exit, "Exit", null, m) { onFull(false) }
     }
 }
 

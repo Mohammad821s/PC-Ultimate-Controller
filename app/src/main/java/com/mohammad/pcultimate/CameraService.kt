@@ -20,6 +20,8 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
+import android.graphics.ImageFormat
+import android.media.ImageReader
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -31,6 +33,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Range
 import android.view.OrientationEventListener
 import android.view.Surface
@@ -69,6 +72,15 @@ object CamState {
     var sent by mutableLongStateOf(0L)
     /** bytes through the internet relay this month */
     var month by mutableLongStateOf(0L)
+    /** the hand is being followed; off again each time the camera is turned on */
+    var hands by mutableStateOf(false)
+    /** what the hand does also controls the PC */
+    var commands by mutableStateOf(true)
+    /** joints of the hand in the preview, x and y from 0 to 1 */
+    var joints by mutableStateOf<FloatArray?>(null)
+    var command by mutableStateOf<HandCommand?>(null)
+    /** counts commands, so the same one twice is shown twice */
+    var commandCount by mutableStateOf(0)
 }
 
 /**
@@ -113,8 +125,8 @@ class CameraService : Service() {
     private var device: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var cameraId = ""
-    private var sensor = 0
-    private var front = true
+    @Volatile private var sensor = 0
+    @Volatile private var front = true
     private var held = 0
     private var zoom = 1f
     private var light = false
@@ -135,6 +147,12 @@ class CameraService : Service() {
     private var sent = 0L
     private var uncounted = 0L
     private var ticks = 0
+    private var tracker: HandTracker? = null
+    private var reader: ImageReader? = null
+    private var lookedAt = 0L
+
+    // hand thread only
+    private var gestures = HandCommands()
 
     private val manager by lazy { getSystemService(CameraManager::class.java) }
 
@@ -151,6 +169,7 @@ class CameraService : Service() {
         val away = PcClient.viaRemote || Prefs.host(this).isBlank()
         CamState.apply {
             on = true; live = false; used = false; note = CONNECTING; settings = s; outside = away
+            hands = false; joints = null; command = null
             zoom = 1f; light = false; sent = 0; month = CamPrefs.used(this@CameraService)
         }
         Widgets.refreshSoon(this)
@@ -307,6 +326,52 @@ class CameraService : Service() {
     fun zoom(v: Float) { CamState.zoom = v; cam.post { zoom = v; repeat() } }
     fun light(v: Boolean) { CamState.light = v; cam.post { light = v; repeat() } }
 
+    /** Starts or stops following the hand. */
+    fun hands(on: Boolean) {
+        if (CamState.hands == on) return
+        CamState.hands = on
+        CamState.joints = null
+        cam.post {
+            if (stopped) return@post
+            tracker?.close()
+            tracker = if (on) HandTracker(this, { handsFailed() }, ::onHand) else null
+            restart()
+        }
+    }
+
+    private fun handsFailed() {
+        main.post {
+            if (!CamState.hands) return@post
+            Toast.makeText(applicationContext, "Hand tracking doesn't work on this phone", Toast.LENGTH_LONG).show()
+            hands(false)
+        }
+    }
+
+    /** From the hand thread, for every picture that was looked at. */
+    private fun onHand(now: Long, hand: HandSeen?, turned: Int) {
+        val what = gestures.next(now, hand?.joints, hand?.aspect ?: 1f, hand?.gesture.orEmpty(), hand?.score ?: 0f)
+        val shown = CamLogic.rotation(sensor, front, 0, 0)
+        val joints = hand?.let { HandLogic.toPreview(it.joints, turned, shown, front) }
+        main.post {
+            if (!CamState.hands) return@post
+            CamState.joints = joints
+            if (what != null && CamState.commands) obey(what)
+        }
+    }
+
+    private fun obey(what: HandCommand) {
+        // a command that waits for the connection would surprise later
+        if (!PcClient.connected && !BtHid.active) { PcClient.connect(); return }
+        when (what) {
+            HandCommand.CLICK -> PcClient.click("left")
+            HandCommand.PLAY_PAUSE -> PcClient.media("playpause")
+            HandCommand.VOLUME_UP -> PcClient.media("volup")
+            HandCommand.VOLUME_DOWN -> PcClient.media("voldown")
+        }
+        CamState.command = what
+        CamState.commandCount++
+    }
+
     /** The picture on the phone's own screen, or null when that screen closes. [t] is released here afterwards. */
     fun preview(t: SurfaceTexture?) {
         cam.post {
@@ -360,6 +425,12 @@ class CameraService : Service() {
                 CamState.zoomRange = if (zooms == null) 1f to 1f else zooms.lower to minOf(zooms.upper, 10f)
             }
             startEncoder()
+            if (tracker != null) {
+                val small = about.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                    ?.getOutputSizes(ImageFormat.YUV_420_888)?.map { it.width to it.height }.orEmpty()
+                val (hw, hh) = HandLogic.size(small, width, height)
+                reader = ImageReader.newInstance(hw, hh, ImageFormat.YUV_420_888, 3).apply { setOnImageAvailableListener(pictures, cam) }
+            }
             look()
             manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                 override fun onOpened(d: CameraDevice) {
@@ -382,6 +453,18 @@ class CameraService : Service() {
         main.post { if (CamState.on) CamState.note = "Another app is using the camera" }
     }
 
+    private val pictures = ImageReader.OnImageAvailableListener { r ->
+        if (r !== reader) return@OnImageAvailableListener
+        val image = try { r.acquireLatestImage() } catch (_: IllegalStateException) { null } ?: return@OnImageAvailableListener
+        image.use {
+            val now = SystemClock.uptimeMillis()
+            // nobody sees the lines: fewer pictures are enough for the commands
+            if (preview == null && now - lookedAt < 60) return@use
+            lookedAt = now
+            tracker?.look(it, CamLogic.rotation(sensor, front, held, 0), now)
+        }
+    }
+
     /** Starts (or restarts) the pictures of the open camera, with or without the phone's own screen. */
     private fun begin() {
         val d = device ?: return
@@ -389,6 +472,7 @@ class CameraService : Service() {
         val mine = run
         try {
             val out = arrayListOf(to)
+            reader?.let { out.add(it.surface) }
             preview?.let {
                 it.setDefaultBufferSize(width, height)
                 out.add(previewSurface ?: Surface(it).also { s -> previewSurface = s })
@@ -402,7 +486,11 @@ class CameraService : Service() {
                         repeat()
                         main.post { if (CamState.live || CamState.note == "Another app is using the camera") CamState.note = if (CamState.live) "" else CONNECTING }
                     }
-                    override fun onConfigureFailed(s: CameraCaptureSession) { if (mine == run) fail("Couldn't start the camera") }
+                    override fun onConfigureFailed(s: CameraCaptureSession) {
+                        if (mine != run) return
+                        // some phones can't make a third picture at the same time
+                        if (reader != null) handsFailed() else fail("Couldn't start the camera")
+                    }
                 }))
         } catch (e: Exception) {
             taken()
@@ -415,6 +503,7 @@ class CameraService : Service() {
             val b = s.device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
             input?.let { b.addTarget(it) }
             previewSurface?.let { b.addTarget(it) }
+            reader?.let { b.addTarget(it.surface) }
             b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             range?.let { b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
             if (Build.VERSION.SDK_INT >= 30 && zoom != 1f) b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom)
@@ -431,6 +520,8 @@ class CameraService : Service() {
         session = null
         device?.close()
         device = null
+        reader?.close()
+        reader = null
         val e = encoder
         encoder = null
         try { e?.stop() } catch (_: Exception) {}
@@ -551,6 +642,7 @@ class CameraService : Service() {
     override fun onDestroy() {
         if (instance === this) instance = null
         CamState.on = false; CamState.live = false; CamState.used = false; CamState.light = false
+        CamState.hands = false; CamState.joints = null
         Widgets.refreshSoon(this)
         main.removeCallbacksAndMessages(null)
         turning?.disable()
@@ -563,6 +655,8 @@ class CameraService : Service() {
             stopped = true
             pipe = null
             closeCamera()
+            tracker?.close()
+            tracker = null
             previewSurface?.release()
             preview = null // still on screen: its view lets go of it
             count()

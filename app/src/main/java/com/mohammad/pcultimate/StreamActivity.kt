@@ -220,6 +220,7 @@ class StreamActivity : ComponentActivity() {
                     Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp)); Text("Keyboard")
                 }
+                CameraButton()
                 MicButton()
             }
         }

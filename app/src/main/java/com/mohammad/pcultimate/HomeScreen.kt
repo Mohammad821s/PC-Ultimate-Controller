@@ -111,7 +111,8 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 8.dp)
             ) {
                 Icon(painterResource(R.drawable.ic_pad), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp)); Text("Floating pad", maxLines = 1, softWrap = false)
+                Spacer(Modifier.width(6.dp)); // two lines where one has no room (large display size)
+                Text("Floating pad", maxLines = 2, lineHeight = 16.sp)
             }
         }
     }

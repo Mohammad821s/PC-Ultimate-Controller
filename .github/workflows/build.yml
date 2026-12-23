@@ -41,6 +41,12 @@ jobs:
           curl -fsSL -o app/src/main/res/font/inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
           ls -la app/src/main/res/font
 
+      - name: Hand tracking model
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fsSL --retry 3 -o app/src/main/assets/gesture_recognizer.task https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+          echo "97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482  app/src/main/assets/gesture_recognizer.task" | sha256sum -c
+
       - name: Build APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 

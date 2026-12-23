@@ -73,12 +73,32 @@ class ScreenShotsTest {
     @Test fun camera() {
         setUp()
         CamState.live = true; CamState.on = true; CamState.zoomRange = 0.6f to 10f; CamState.hasLight = true; CamState.used = true
+        val full = androidx.compose.runtime.mutableStateOf(false)
         CamState.sent = 84_000_000; CamState.settings = CamSettings(mirror = true)
-        rule.setContent { AppTheme { CameraScreen({}, {}, {}, {}, {}) { androidx.compose.foundation.layout.Box(it.then(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF45505E)))) } } }
+        rule.setContent { AppTheme { CameraScreen({}, {}, {}, {}, {}, full = full.value) { androidx.compose.foundation.layout.Box(it.then(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF45505E)))) } } }
         shot("s7_camera")
         CamState.outside = true; CamState.used = false; CamState.month = 3_400_000_000
         shot("s8_camera_outside")
+        CamState.outside = false; CamState.hands = true
+        CamState.joints = floatArrayOf(.50f,.80f, .40f,.75f, .33f,.68f, .28f,.62f, .24f,.57f, .42f,.60f, .40f,.51f, .39f,.45f, .38f,.40f, .49f,.59f, .49f,.49f, .49f,.43f, .49f,.37f,
+            .56f,.60f, .57f,.51f, .58f,.45f, .58f,.40f, .62f,.63f, .65f,.56f, .67f,.52f, .69f,.48f)
+        shot("s9_hands")
+        full.value = true
+        rule.waitForIdle()
+        CamState.command = HandCommand.VOLUME_UP; CamState.commandCount++
+        rule.mainClock.autoAdvance = false
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(300)
+        shot("s10_hands_full")
+        rule.mainClock.autoAdvance = true
+        CamState.hands = false; CamState.joints = null
         CamState.live = false; CamState.on = false; CamState.outside = false; CamState.month = 0
+    }
+
+    /** His phone: a larger display size, 384 dp wide. */
+    @Test @Config(sdk = [34], qualifiers = "w384dp-h787dp-night-xhdpi") fun homeNarrow() {
+        setUp()
+        rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }
+        shot("s11_home_narrow")
     }
 
     @Test fun home() {
