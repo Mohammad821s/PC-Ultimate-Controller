@@ -11,7 +11,7 @@ class HandLogicTest {
      * A hand moved by [x], [y] hand lengths; [up]: which of index, middle, ring and little finger are straight.
      * [touch]: the finger tip (8 or 12) the thumb is on, [spread]: between index and middle tip.
      */
-    private fun hand(up: String, x: Float = 0f, y: Float = 0f, touch: Int = 0, near: Float = 0.1f, spread: Float = 0.3f): FloatArray {
+    private fun hand(up: String, x: Float = 0f, y: Float = 0f, touch: Int = 0, near: Float = 0.1f, spread: Float = 0.3f, thumb: Int? = null): FloatArray {
         val j = FloatArray(42)
         fun put(i: Int, px: Float, py: Float) { j[i * 2] = 0.5f + (px + x) * L; j[i * 2 + 1] = 0.6f + (py + y) * L }
         put(0, 0f, 0f); put(1, -0.3f, -0.2f); put(2, -0.5f, -0.45f); put(3, -0.65f, -0.65f); put(4, -0.8f, -0.85f)
@@ -22,7 +22,12 @@ class HandLogicTest {
             put(at + 2, kx, if (straight) -1.65f else -1.1f); put(at + 3, kx, if (straight) -1.9f else -0.75f)
         }
         if (touch != 0) {
-            put(touch, -0.45f, -1.35f); put(4, -0.45f - near, -1.35f)
+            val kx = if (touch == 8) -0.3f else -0.1f
+            put(touch - 2, kx, -1.4f); put(touch - 1, kx - 0.2f, -1.5f); put(touch, kx - 0.35f, -1.35f); put(4, kx - 0.35f - near, -1.35f)
+        }
+        if (up == "0000" && thumb == null) put(4, -0.15f, -1.0f) // over the closed fingers
+        if (thumb != null) { // a fist with the thumb out
+            put(2, -0.4f, -0.8f); put(4, -0.4f + 0.75f * Math.cos(Math.toRadians(thumb.toDouble())).toFloat(), -0.8f - 0.75f * Math.sin(Math.toRadians(thumb.toDouble())).toFloat())
         }
         return j
     }
@@ -79,7 +84,8 @@ class HandLogicTest {
         val s = Player().show(400) { hand("1100") }.show(600) { hand("1100", y = it) }.show(200) { hand("1100", y = 1f) }
         assertTrue(s.out.all { it is HandAction.Scroll })
         assertTrue("${s.out}", s.out.sumOf { (it as HandAction.Scroll).steps } in 6..8)
-        assertEquals(emptyList<HandAction>(), Player().show(400) { hand("1100", spread = 0.9f) }.show(600) { hand("1100", y = it, spread = 0.9f) }.out)
+        // fingers apart scroll too
+        assertTrue(Player().show(400) { hand("1100", spread = 0.9f) }.show(600) { hand("1100", y = it, spread = 0.9f) }.out.size in 5..9)
     }
 
     @Test fun palm() {
@@ -91,15 +97,46 @@ class HandLogicTest {
     }
 
     @Test fun skipping() {
-        fun swipe(to: Float) = Player().show(400, "Open_Palm") { hand("1111") }.show(260) { hand("1111", x = to * it) }
-        assertEquals(listOf(HandAction.Forward), swipe(1.8f).show(1500, "Open_Palm") { hand("1111", x = 1.8f) }.out)
-        assertEquals(listOf(HandAction.Back), swipe(-1.8f).out)
-        // the hand coming back
-        assertEquals(listOf(HandAction.Forward), swipe(1.8f).show(300, "Open_Palm") { hand("1111", x = 1.8f) }.show(300, "Open_Palm") { hand("1111", x = 1.8f * (1 - it)) }.show(500, "Open_Palm") { hand("1111") }.out)
-        // raised from the side, moved slowly, moved up
-        assertEquals(emptyList<HandAction>(), Player().show(300, "Open_Palm") { hand("1111", x = 2f * it) }.show(300, "Open_Palm") { hand("1111", x = 2f) }.out)
-        assertEquals(emptyList<HandAction>(), Player().show(300, "Open_Palm") { hand("1111") }.show(1500, "Open_Palm") { hand("1111", x = 1.8f * it) }.out)
-        assertEquals(emptyList<HandAction>(), Player().show(400, "Open_Palm") { hand("1111") }.show(260) { hand("1111", y = -1.8f * it) }.out)
+        val right = Player().show(700) { hand("0000", thumb = 0) }.show(1000, "Open_Palm") { hand("1111") }
+        assertEquals(listOf(HandAction.Forward), right.out)
+        assertEquals(listOf(HandAction.Back), Player().show(700) { hand("0000", thumb = 180) }.out)
+        assertEquals(listOf(HandAction.Back), Player(mirror = true).show(700) { hand("0000", thumb = 0) }.out)
+        assertEquals(3, Player().show(2500) { hand("0000", thumb = 10) }.out.size)
+        assertEquals(emptyList<HandAction>(), Player().show(300) { hand("0000", thumb = 0) }.show(300) { null }.out)
+        // between sideways and up: nothing rather than the wrong one
+        assertEquals(emptyList<HandAction>(), Player().show(1000) { hand("0000", thumb = 44) }.out)
+        assertTrue(Player().show(1000) { hand("0000", thumb = 95) }.out.all { it == HandAction.VolumeUp })
+        // waving an open palm does nothing any more
+        assertEquals(emptyList<HandAction>(), Player().show(300, "Open_Palm") { hand("1111") }.show(250, "Open_Palm") { hand("1111", x = 1.8f * it) }.show(250, "Open_Palm") { hand("1111", x = 1.8f * (1 - it)) }.out)
+    }
+
+    /** A hand that tilts looks longer or shorter; the pointer must not run away because of that. */
+    @Test fun tiltingDoesNotMoveThePointer() {
+        fun tilt(k: Float): FloatArray { // around the knuckles
+            val j = hand("1000"); val cy = (j[11] + j[19] + j[27] + j[35]) / 4
+            return FloatArray(42) { if (it % 2 == 1) cy + (j[it] - cy) * k else j[it] }
+        }
+        val p = Player().show(400) { hand("1000") }.show(2000) { tilt(1f - 0.12f * Math.sin(it * 12.0).toFloat()) }
+        assertTrue("${p.moves.size}", Math.abs(p.moves.sumOf { it.dy.toDouble() }) < 5)
+    }
+
+    private val recorded: Map<Int, List<FloatArray>> by lazy {
+        javaClass.getResource("/hands.csv")!!.readText().lines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { l -> l.split(",") }.groupBy({ it[0].toInt() }, { l -> FloatArray(42) { 0.5f + l[it + 1].toFloat() * 0.3f } })
+    }
+
+    @Test fun recordedHands() {
+        val open = recorded[0]!!; val fist = recorded[1]!!; val point = recorded[2]!!; val ok = recorded[3]!!
+        fun share(l: List<FloatArray>, start: (Int) -> FloatArray, what: HandAction) = l.indices.count { i ->
+            Player().show(300) { start(i) }.show(500) { l[i] }.out.contains(what) } * 100 / l.size
+        val clicks = share(ok, { open[it] }, HandAction.Press)
+        val fistFromOpen = share(fist, { open[it] }, HandAction.Press)
+        val fistFromPoint = share(fist, { point[it] }, HandAction.Press)
+        val pointing = share(point, { open[it] }, HandAction.Press)
+        val opening = share(open, { point[it] }, HandAction.Press)
+        println("real clicks $clicks%, wrong: open to fist $fistFromOpen%, point to fist $fistFromPoint%, pointing $pointing%, opening $opening%")
+        assertTrue("clicks $clicks", clicks >= 85)
+        assertTrue("wrong $fistFromOpen $fistFromPoint $pointing $opening", fistFromOpen <= 1 && fistFromPoint <= 5 && pointing <= 1 && opening <= 1)
     }
 
     @Test fun fullScreen() {
@@ -109,9 +146,9 @@ class HandLogicTest {
     }
 
     @Test fun volumeWhileHeld() {
-        val up = Player().show(1600, "Thumb_Up") { hand("0000") }.out
+        val up = Player().show(1600, "Thumb_Up") { hand("0000", thumb = 90) }.out
         assertTrue("$up", up.size in 5..7 && up.all { it == HandAction.VolumeUp })
-        assertEquals(HandAction.VolumeDown, Player().show(600, "Thumb_Down") { hand("0000") }.out.first())
+        assertEquals(HandAction.VolumeDown, Player().show(600, "Thumb_Down") { hand("0000", thumb = -90) }.out.first())
     }
 
     @Test fun jointsLandOnThePreview() {
@@ -138,7 +175,7 @@ class HandLogicTest {
 
     @Test fun size() {
         val all = listOf(1920 to 1080, 1280 to 720, 960 to 720, 640 to 480, 640 to 360, 320 to 180)
-        assertEquals(640 to 360, HandLogic.size(all, 1280, 720))
+        assertEquals(1280 to 720, HandLogic.size(all, 1920, 1080))
         assertEquals(1280 to 720, HandLogic.size(emptyList(), 1280, 720))
     }
 }

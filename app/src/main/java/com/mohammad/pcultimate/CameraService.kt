@@ -351,7 +351,7 @@ class CameraService : Service() {
 
     /** From the hand thread, for every picture that was looked at. */
     private fun onHand(now: Long, hand: HandSeen?, turned: Int) {
-        val what = gestures.next(now, hand?.joints, hand?.aspect ?: 1f, hand?.gesture.orEmpty(), hand?.score ?: 0f, mirror = front)
+        val what = gestures.next(now, hand?.joints, hand?.aspect ?: 1f, hand?.gesture.orEmpty(), hand?.score ?: 0f, mirror = front, world = hand?.world)
         val shown = CamLogic.rotation(sensor, front, 0, 0)
         val joints = hand?.let { HandLogic.toPreview(it.joints, turned, shown, front) }
         main.post {

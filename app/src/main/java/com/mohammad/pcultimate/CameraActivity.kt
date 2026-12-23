@@ -264,11 +264,11 @@ private val gestureList = listOf(
     "Click" to "Touch thumb and index finger together. Twice for a double click.",
     "Drag" to "Keep them together and move your hand.",
     "Right click" to "Touch thumb and middle finger together.",
-    "Scroll" to "Index and middle finger up, side by side. Move up or down.",
+    "Scroll" to "Index and middle finger up. Move them up or down.",
     "Play or pause" to "Open palm, still for a moment.",
-    "Forward or back" to "Open palm, still, then a quick move right or left.",
+    "Forward or back" to "Fist with the thumb out, pointing right or left. Keep it for more.",
     "Full screen" to "Make a fist for a moment, then open it.",
-    "Volume" to "Thumb up or thumb down, as long as you hold it.",
+    "Volume" to "Fist with the thumb up or down, as long as you hold it.",
 )
 
 @Composable

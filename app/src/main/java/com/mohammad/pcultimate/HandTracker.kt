@@ -12,8 +12,8 @@ import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** One hand: 21 joints as x, y from 0 to 1 in the upright picture. */
-class HandSeen(val joints: FloatArray, val aspect: Float, val gesture: String, val score: Float)
+/** One hand: 21 joints as x, y from 0 to 1 in the upright picture, and as x, y, z in space. */
+class HandSeen(val joints: FloatArray, val world: FloatArray?, val aspect: Float, val gesture: String, val score: Float)
 
 /**
  * Finds a hand in the camera's pictures with MediaPipe, on the phone itself (nothing is sent anywhere).
@@ -26,6 +26,8 @@ class HandTracker(private val c: Context, private val onFail: () -> Unit, privat
     @Volatile private var closed = false
     private var finder: GestureRecognizer? = null
     private var last = 0L
+    /** milliseconds a picture takes, on average */
+    private var slow = 20f
 
     private var ys = ByteArray(0)
     private var us = ByteArray(0)
@@ -40,6 +42,7 @@ class HandTracker(private val c: Context, private val onFail: () -> Unit, privat
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath("gesture_recognizer.task").build())
                     .setRunningMode(RunningMode.VIDEO)
                     .setNumHands(1)
+                    .setMinHandDetectionConfidence(0.6f)
                     .build())
                 busy.set(false)
             } catch (e: Throwable) { // also a missing native library
@@ -60,7 +63,8 @@ class HandTracker(private val c: Context, private val onFail: () -> Unit, privat
             try {
                 val f = finder
                 if (f != null && !closed) {
-                    val step = if (h >= 720) 2 else 1
+                    val began = android.os.SystemClock.uptimeMillis()
+                    val step = if (h > 720 || (h == 720 && slow > 45f)) 2 else 1 // a slower phone looks at a smaller picture
                     val sw = w / step; val sh = h / step
                     if (pixels.size != sw * sh) pixels = IntArray(sw * sh)
                     HandLogic.upright(ys, us, vs, w, h, yRow, yPixel, uvRow, uvPixel, turn, step, pixels)
@@ -75,8 +79,12 @@ class HandTracker(private val c: Context, private val onFail: () -> Unit, privat
                     val top = r.gestures().firstOrNull()?.firstOrNull()
                     val hand = joints?.let { l ->
                         HandSeen(FloatArray(42) { if (it % 2 == 0) l[it / 2].x() else l[it / 2].y() },
+                            r.worldLandmarks().firstOrNull()?.takeIf { it.size == 21 }?.let { w ->
+                                FloatArray(63) { val p = w[it / 3]; when (it % 3) { 0 -> p.x(); 1 -> p.y(); else -> p.z() } }
+                            },
                             bw / bh.toFloat(), top?.categoryName().orEmpty(), top?.score() ?: 0f)
                     }
+                    if (step == 1) slow += (android.os.SystemClock.uptimeMillis() - began - slow) * 0.05f
                     if (!closed) onHand(now, hand, turn)
                 }
             } catch (e: Exception) {
