@@ -20,6 +20,8 @@ from ctypes import wintypes
 
 import websockets
 
+import mic
+
 VERSION = "dev"  # replaced with the build number by the release workflow
 PORT = 8765
 DISCOVERY_PORT = 8766
@@ -1197,6 +1199,39 @@ async def key_watchdog():
             log(f"released keys held too long {old}")
 
 
+_mic = {"ws": None}
+
+
+async def mic_session(ws, peer):
+    """The phone's microphone: binary PCM chunks played into the virtual cable."""
+    loop = asyncio.get_running_loop()
+    device = await loop.run_in_executor(None, mic.find_cable)
+    if device is None:
+        log(f"mic: no virtual cable ({peer})")
+        await ws.send(json.dumps({"t": "mic_error", "reason": "no_cable"}))
+        return
+    if _mic["ws"] is not None:  # a newer phone takes over
+        try:
+            await _mic["ws"].close()
+        except Exception:
+            pass
+    _mic["ws"] = ws
+    sink = mic.MicSink(device, log)
+    log(f"mic start {peer} -> {device.name}")
+    try:
+        await ws.send(json.dumps({"t": "mic_ready"}))
+        async for raw in ws:
+            if isinstance(raw, bytes):
+                sink.write(raw)
+    except Exception:
+        pass
+    finally:
+        if _mic["ws"] is ws:
+            _mic["ws"] = None
+        await loop.run_in_executor(None, sink.close)
+        log(f"mic stop {peer}")
+
+
 async def client_handler(ws, *_):
     peer = getattr(ws, "remote_address", ("?",))[0]
     try:
@@ -1215,6 +1250,9 @@ async def client_handler(ws, *_):
         return
     if first.get("mode") == "stream":
         await stream_session(ws, first, peer)
+        return
+    if first.get("mode") == "mic":
+        await mic_session(ws, peer)
         return
     print("Phone connected:", peer)
     log(f"phone connected {peer}")

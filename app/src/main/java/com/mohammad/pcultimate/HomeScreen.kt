@@ -1,5 +1,9 @@
 package com.mohammad.pcultimate
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -76,6 +80,10 @@ fun HomeScreen(
 ) {
     var showKeyboard by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) MicService.toggle(ctx)
+    }
 
     Column(
         Modifier
@@ -100,6 +108,25 @@ fun HomeScreen(
             ) {
                 Icon(painterResource(R.drawable.ic_keyboard), null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp)); Text("Keyboard")
+            }
+            Button(
+                onClick = {
+                    if (MicState.on || MicService.allowed(ctx)) MicService.toggle(ctx)
+                    else askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+                },
+                modifier = Modifier.size(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (MicState.on) cs.error else cs.surface,
+                    contentColor = if (MicState.on) cs.onError else cs.onSurface
+                )
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_mic),
+                    if (MicState.on) "Turn the PC microphone off" else "Use this phone as the PC microphone",
+                    Modifier.size(20.dp)
+                )
             }
             Button(
                 onClick = onFloating,
