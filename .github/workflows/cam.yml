@@ -1,0 +1,22 @@
+name: Camera check
+on:
+  push:
+    paths: ['pc/cam.py', 'pc/camera/**', 'pc/test_cam.py', '.github/workflows/cam.yml']
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r requirements.txt
+      - run: python -u test_cam.py

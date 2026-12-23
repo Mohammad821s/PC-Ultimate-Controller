@@ -20,6 +20,7 @@ from ctypes import wintypes
 
 import websockets
 
+import cam
 import mic
 
 VERSION = "dev"  # replaced with the build number by the release workflow
@@ -1273,6 +1274,64 @@ async def mic_session(ws, peer):
         session.close()
 
 
+# ---------------------------------------------------------------- the phone as the PC's camera
+
+_cam = {"session": None}
+
+
+async def open_cam(who, send, close):
+    """A CamSession, or None after telling the phone why not. send: async (dict); close: async, on takeover."""
+    loop = asyncio.get_running_loop()
+    reason = "mac" if IS_MAC else "no_av" if cam.av is None else \
+        "" if await loop.run_in_executor(None, cam.install, log) else "no_driver"
+    if reason:
+        log(f"camera: {reason} ({who})")
+        await send({"t": "cam_error", "reason": reason})
+        return None
+
+    async def quiet(m):
+        try:
+            await send(m)
+        except Exception:
+            pass  # the phone just left
+
+    old = _cam["session"]
+    if old is not None:
+        await quiet_off(old)
+    _cam["session"] = new = cam.CamSession(who, lambda m: asyncio.run_coroutine_threadsafe(quiet(m), loop), log)
+    new.end = close
+
+    def closed():
+        if _cam["session"] is new:
+            _cam["session"] = None
+    new.on_close = closed
+    log(f"camera start {who}")
+    await send({"t": "cam_ready"})
+    return new
+
+
+async def quiet_off(session):
+    """Another phone takes over the camera."""
+    session.send({"t": "cam_off"})
+    await asyncio.get_running_loop().run_in_executor(None, session.close)
+    asyncio.ensure_future(session.end())
+
+
+async def cam_session(ws, peer):
+    """The phone's camera on the home network."""
+    session = await open_cam(peer, lambda m: ws.send(json.dumps(m)), ws.close)
+    if session is None:
+        return
+    try:
+        async for raw in ws:
+            session.feed(raw)
+    except Exception as e:
+        if not isinstance(e, websockets.exceptions.ConnectionClosed):
+            log(f"camera: {e!r}")
+    finally:
+        await asyncio.get_running_loop().run_in_executor(None, session.close)
+
+
 # ---------------------------------------------------------------- text and files from the phone
 
 _clip_parts = []
@@ -1354,6 +1413,9 @@ async def client_handler(ws, *_):
         return
     if first.get("mode") == "mic":
         await mic_session(ws, peer)
+        return
+    if first.get("mode") == "cam":
+        await cam_session(ws, peer)
         return
     if first.get("mode") == "files":
         await files_session(ws, peer)
@@ -1460,7 +1522,8 @@ a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
              "os": "mac" if IS_MAC else "windows", "web": phone_link(),
-             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True}
+             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True,
+             "cam": not IS_MAC and cam.av is not None}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
         hello["rid"] = remote_identity()["id"]
@@ -1486,6 +1549,7 @@ def start_remote():
         screen_factory=make_rtc_screen,
     )
     remote_agent.mic_factory = open_mic
+    remote_agent.cam_factory = open_cam
     remote_agent.file_receiver = lambda send: transfer.Receiver(send, files_arrived, log)
     remote_agent.on_online = waker_sync
     remote_agent.on_message = on_relay_message
@@ -1723,6 +1787,8 @@ async def main():
     log("server started")
     threading.Thread(target=mic.recover, args=(log,), daemon=True).start()
     threading.Thread(target=transfer.clean_old_parts, daemon=True).start()
+    if cam.IS_WIN and cam.av is not None:
+        threading.Thread(target=cam.idle, args=(lambda: _cam["session"] is not None, log), daemon=True).start()
     if MIGRATED_FROM:
         log(f"settings brought over from {MIGRATED_FROM}")
     mac_app_setup()
