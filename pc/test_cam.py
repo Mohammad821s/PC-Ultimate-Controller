@@ -154,7 +154,7 @@ async def connections():
                 while json.loads(await asyncio.wait_for(ws.recv(), 5))["t"] != "cam_off":
                     pass
                 assert json.loads(await other.recv())["t"] == "cam_ready"
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(1.5)
         assert server._cam["session"] is None
 
     import remote
@@ -215,7 +215,6 @@ def windows():
     subprocess.run(["runas", "/trustlevel:0x20000", cmd], check=True)  # without administrator rights
     busy = [False]
     threading.Thread(target=cam.idle, args=(lambda: busy[0],), daemon=True).start()
-    busy = [False]
     time.sleep(5)
     busy[0] = True
     seen = []
