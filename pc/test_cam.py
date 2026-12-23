@@ -235,11 +235,6 @@ def windows():
         if os.path.exists(out + ".txt"):
             break
     time.sleep(1)
-    v = session.camera
-    v.want and v.k.CloseHandle(v.want)
-    v.want = None
-    ctypes.set_last_error(0)
-    print("open:", v.open(), "error", ctypes.get_last_error(), v.want, v.mutex, v.sent, v.mapping)
     session.close()
     print("receiver:", open(out + ".txt").read(), "| server:", [m for m in seen if m["t"] == "cam_stat"][-3:], session.shown)
     corners(np.load(out + ".npy"), RED, GREEN, BLUE, WHITE)

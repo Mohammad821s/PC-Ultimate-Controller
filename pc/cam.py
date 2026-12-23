@@ -148,8 +148,10 @@ class VirtualCamera:
         return True
 
     def used(self):
-        """Whether a program is showing the camera right now: it asks for each new picture."""
-        if self.open() and self.k.WaitForSingleObject(self.want, 0) == 0:
+        """Whether a program is showing the camera right now: it asks for each new picture, once there
+        has been a first one."""
+        if self.open() and (self.k.WaitForSingleObject(self.want, 0) == 0 or
+                            not ctypes.c_int32.from_address(self.address + 4).value):
             self.wanted_at = time.monotonic()
         return time.monotonic() - self.wanted_at < 1
 
