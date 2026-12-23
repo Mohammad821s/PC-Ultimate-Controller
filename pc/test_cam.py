@@ -1,6 +1,7 @@
 """The phone's camera: pictures sent like the phone does, over a WebSocket and over WebRTC, and what the PC
 would show. On Windows also the real camera: installed, then opened by an ordinary (not administrator) program."""
 import asyncio
+import ctypes
 import faulthandler
 import json
 import os
@@ -190,20 +191,25 @@ async def connections():
 
 def receiver(out):
     """An ordinary program with the camera open, like a browser."""
+    said = []
     try:
-        print("devices", [d.name for d in av.enumerate_input_devices("dshow")] if hasattr(av, "enumerate_input_devices") else "")
-        c = av.open(f"video={cam.NAME}", format="dshow", options={"video_size": "1280x720", "rtbufsize": "200M"})
+        av.logging.set_level(av.logging.VERBOSE)
+        with av.logging.Capture(local=False) as logs:
+            try:
+                c = av.open(f"video={cam.NAME}", format="dshow", options={"rtbufsize": "200M"})
+            finally:
+                said = [x[2].strip() for x in logs]
         last, n, end = None, 0, time.time() + 12
         for f in c.decode(video=0):
             last, n = f.to_ndarray(format="rgb24"), n + 1
             if time.time() > end:
                 break
         np.save(out, last)
-        with open(out + ".txt", "w") as t:
-            t.write(f"{n} frames")
-    except Exception as e:
-        with open(out + ".txt", "w") as t:
-            t.write(repr(e))
+        text = f"{n} frames, administrator: {ctypes.windll.shell32.IsUserAnAdmin()}"
+    except BaseException as e:
+        text = repr(e)
+    with open(out + ".txt", "w") as t:
+        t.write(text + " " + " | ".join(said)[:3000])
 
 
 def windows():
