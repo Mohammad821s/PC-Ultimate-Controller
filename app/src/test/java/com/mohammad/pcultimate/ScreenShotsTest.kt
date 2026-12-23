@@ -83,6 +83,12 @@ class ScreenShotsTest {
         CamState.joints = floatArrayOf(.50f,.80f, .40f,.75f, .33f,.68f, .28f,.62f, .24f,.57f, .42f,.60f, .40f,.51f, .39f,.45f, .38f,.40f, .49f,.59f, .49f,.49f, .49f,.43f, .49f,.37f,
             .56f,.60f, .57f,.51f, .58f,.45f, .58f,.40f, .62f,.63f, .65f,.56f, .67f,.52f, .69f,.48f)
         shot("s9_hands")
+        CamState.face = true; CamState.view = floatArrayOf(.2f, .12f, .95f, .36f)
+        CamState.points = javaClass.getResource("/face.csv")?.readText()?.trim()?.split(",")?.map { it.toFloat() }?.toFloatArray()
+        shot("s12_face")
+        CamState.hands = false
+        shot("s13_face_only")
+        CamState.hands = true
         full.value = true
         rule.waitForIdle()
         CamState.command = "Volume up"; CamState.commandCount++
@@ -90,7 +96,7 @@ class ScreenShotsTest {
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(300)
         shot("s10_hands_full")
         rule.mainClock.autoAdvance = true
-        CamState.hands = false; CamState.joints = null
+        CamState.hands = false; CamState.joints = null; CamState.face = false; CamState.points = null; CamState.view = null
         CamState.live = false; CamState.on = false; CamState.outside = false; CamState.month = 0
     }
 

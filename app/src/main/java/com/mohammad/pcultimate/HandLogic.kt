@@ -24,6 +24,7 @@ sealed interface HandAction {
     data object Forward : HandAction
     data object Back : HandAction
     data object FullScreen : HandAction
+    data object Mute : HandAction
 }
 
 object HandLogic {
@@ -104,13 +105,13 @@ private class Steady {
  *
  * index finger alone: pointer; thumb and index together: left button; thumb and middle: right click;
  * index and middle: scroll; open palm held still: play or pause; fist, then open: full screen;
- * fist with the thumb out, up or down: volume, right or left: skip.
+ * fist with the thumb out, up or down: volume, right or left: skip; index finger on the lips: mute.
  *
  * Distances are in hand lengths (wrist to middle knuckle), so it works the same near and far. The limits
  * come from several thousand recorded hands (see HandLogicTest).
  */
 class HandCommands {
-    private enum class Pose { NONE, POINT, PINCH, RIGHT, SCROLL, PALM, FIST, UP, DOWN, THUMB_RIGHT, THUMB_LEFT }
+    private enum class Pose { NONE, POINT, PINCH, RIGHT, SCROLL, PALM, FIST, UP, DOWN, THUMB_RIGHT, THUMB_LEFT, HUSH }
 
     private var pose = Pose.NONE
     private var since = 0L
@@ -126,6 +127,12 @@ class HandCommands {
     private var fistAt = NEVER
     /** the palm already did something, or another gesture opened into one: it has to go away before it counts again */
     private var palmUsed = false
+    private var lips: Mouth? = null
+    private var lipsAt = NEVER
+    private var hushAt = NEVER
+    private var hushUsed = false
+    /** a finger points up: it may be on its way to the mouth */
+    var fingerUp = false; private set
     private var holdSince = NEVER
     private var holdX = 0f
     private var holdY = 0f
@@ -166,11 +173,14 @@ class HandCommands {
     /**
      * For each picture. [j]: joints, null when there is no hand. [aspect]: picture width / height.
      * [gesture]: what the model calls it. [mirror]: right in the picture is left for the person (front camera).
-     * [world]: the joints in space (x, y, z…), when known.
+     * [world]: the joints in space (x, y, z…), when known. [mouth]: when a face was found.
      */
-    fun next(now: Long, j: FloatArray?, aspect: Float, gesture: String, score: Float, mirror: Boolean = false, world: FloatArray? = null): List<HandAction> {
+    fun next(now: Long, j: FloatArray?, aspect: Float, gesture: String, score: Float, mirror: Boolean = false, world: FloatArray? = null, mouth: Mouth? = null): List<HandAction> {
         val out = ArrayList<HandAction>(2)
+        // the hand can hide the face; the mouth is still about where it was
+        if (mouth != null) { lips = mouth; lipsAt = now } else if (now - lipsAt > 1000) lips = null
         if (j == null) {
+            fingerUp = false
             change(now, Pose.NONE, false, out)
             if (now - lastSeen > GAP) forget()
             return out
@@ -186,7 +196,13 @@ class HandCommands {
         tips.next((j[16] + j[24]) / 2 * side, (j[17] + j[25]) / 2, length, dt)
 
         val fast = hypot(knuckles.dx, knuckles.dy) / dt > 2.5f
-        val p = see(now, hand, gesture, score, mirror, fast)
+        val straight = hand.up(8) && !hand.up(12, 45f)
+        fingerUp = straight && abs(atan2((j[16] - j[10]) * aspect, j[11] - j[17])) < 0.9f
+        val onLips = straight && !pressed && lips?.hushed(j, aspect, hand.length) == true
+        if (now - hushAt > 700) hushUsed = false
+        if (onLips) hushAt = now
+        val p = if (onLips && (pose == Pose.HUSH || hypot(knuckles.dx, knuckles.dy) / dt < 1.2f)) Pose.HUSH
+            else see(now, hand, gesture, score, mirror, fast)
         change(now, p, true, out)
         // only while the pose is really there in this picture
         if (p != pose) return out
@@ -215,6 +231,8 @@ class HandCommands {
             Pose.DOWN -> hold(now, held, 200, HandAction.VolumeDown, out)
             Pose.THUMB_RIGHT -> hold(now, held, 900, HandAction.Forward, out)
             Pose.THUMB_LEFT -> hold(now, held, 900, HandAction.Back, out)
+            // once; the finger has to leave the lips before it counts again
+            Pose.HUSH -> if (held >= 500 && !hushUsed) { hushUsed = true; palmUsed = true; out.add(HandAction.Mute) }
             Pose.NONE -> {}
         }
         return out

@@ -2,7 +2,8 @@
 called "Phone Camera" (Unity Capture, in the camera folder), which programs pick like any webcam.
 
 What the phone sends, in order, over its own connection:
-  {"t": "cam", "rot": 0|90|180|270, "mirror": bool, "fill": bool}   how to show the pictures that follow
+  {"t": "cam", "rot": 0|90|180|270, "mirror": bool, "fill": bool, "view": [x, y, w]}   how to show the pictures that
+  follow. view (optional): the 16:9 part to show, its middle and width from 0 to 1 of the upright picture
   bytes: one flag byte, then a piece of an H.264 frame (MORE = the frame goes on in the next message)
 What it gets back: cam_ready, cam_error, cam_key (send a full picture again), cam_stat, cam_off.
 """
@@ -182,12 +183,43 @@ class VirtualCamera:
 
 # ---------------------------------------------------------------- one picture, as the PC should see it
 
-def compose(frame, rot=0, mirror=False, fill=False):
-    """A decoded frame, turned upright, on a 16:9 picture: whole with black sides, or filling it."""
+def _part(frame, view, rot):
+    """The 16:9 part [view] of the upright picture, cut out of the frame as it came."""
     w, h = frame.width, frame.height
+    uw, uh = (h, w) if rot % 180 else (w, h)
+    pw = min(max(view[2] * uw, 64), uw, uh * 16 / 9)
+    ph = pw * 9 / 16
+    x = min(max(view[0] * uw - pw / 2, 0), uw - pw)
+    y = min(max(view[1] * uh - ph / 2, 0), uh - ph)
+    # from the upright picture back to the frame, which still has to be turned clockwise by rot
+    if rot == 90:
+        x, y, pw, ph = y, h - x - pw, ph, pw
+    elif rot == 180:
+        x, y = w - x - pw, h - y - ph
+    elif rot == 270:
+        x, y, pw, ph = w - y - ph, x, ph, pw
+    x, y, pw, ph = int(x) // 2 * 2, int(y) // 2 * 2, int(pw) // 4 * 4, int(ph) // 4 * 4
+    src = frame if frame.format.name in ("yuv420p", "yuvj420p") else frame.reformat(format="yuv420p")
+    planes = []
+    for i, p in enumerate(src.planes[:3]):
+        k = 1 if i == 0 else 2
+        a = np.frombuffer(p, np.uint8).reshape(-1, p.line_size)
+        planes.append(a[y // k:(y + ph) // k, x // k:(x + pw) // k].reshape(-1, pw))
+    out = av.VideoFrame.from_ndarray(np.concatenate(planes), src.format.name)
+    out.colorspace, out.color_range = frame.colorspace, frame.color_range
+    return out
+
+
+def compose(frame, rot=0, mirror=False, fill=False, view=None):
+    """A decoded frame, turned upright, on a 16:9 picture: whole with black sides, filling it, or only the part [view]."""
+    w, h = frame.width, frame.height
+    whole = min(w, h)
+    if view:
+        frame, fill = _part(frame, view, rot), True
+        w, h = frame.width, frame.height
     if rot % 180:
         w, h = h, w
-    out_h = 1080 if min(w, h) > 720 else 720
+    out_h = 1080 if whole > 720 else 720
     out_w = out_h * 16 // 9
     scale = (max if fill else min)(out_w / w, out_h / h)
     w, h = max(2, round(w * scale / 2) * 2), max(2, round(h * scale / 2) * 2)
@@ -214,6 +246,15 @@ def compose(frame, rot=0, mirror=False, fill=False):
     return out
 
 
+def _view(v):
+    """What the phone asked to show, or None when it makes no sense."""
+    try:
+        x, y, w = (float(a) for a in v)
+    except (TypeError, ValueError):
+        return None
+    return (x, y, w) if 0 <= x <= 1 and 0 <= y <= 1 and 0.05 <= w <= 1 else None
+
+
 def _decoder():
     c = av.CodecContext.create("h264", "r")
     c.thread_type = "SLICE"  # decoding several frames at once would add delay
@@ -228,7 +269,8 @@ class CamSession:
     def __init__(self, who, send, log=print, camera=None):
         self.who, self.send, self.log = who, send, log   # send(dict) may be called from any thread
         self.camera = camera or VirtualCamera()
-        self.look = {"rot": 0, "mirror": False, "fill": False}
+        self.look = {"rot": 0, "mirror": False, "fill": False, "view": None}
+        self.goal = None          # where the view is going
         self.parts, self.size, self.key = [], 0, False
         self.q = queue.Queue(60)
         self.waiting = True       # for a full picture
@@ -244,7 +286,7 @@ class CamSession:
         if isinstance(msg, str):
             m = json.loads(msg)
             if m.get("t") == "cam":
-                look = {"rot": int(m.get("rot", 0)) // 90 % 4 * 90, "mirror": bool(m.get("mirror")), "fill": bool(m.get("fill"))}
+                look = {"rot": int(m.get("rot", 0)) // 90 % 4 * 90, "mirror": bool(m.get("mirror")), "fill": bool(m.get("fill")), "view": _view(m.get("view"))}
                 self._put(("look", look))
             return
         if len(msg) < 2:
@@ -292,6 +334,11 @@ class CamSession:
                 kind = data = None
             try:
                 if kind == "look":
+                    old, new = self.look["view"], data["view"]
+                    if old and new and self.look["rot"] == data["rot"]:  # the picture glides there
+                        self.goal, data["view"] = new, old
+                    else:
+                        self.goal = new
                     self.look = data
                 elif kind == "lost":
                     self._need_key()
@@ -302,6 +349,8 @@ class CamSession:
                         decoder, self.waiting = _decoder(), False
                     for f in decoder.decode(av.Packet(data)):
                         self.frames += 1
+                        if self.goal:
+                            self.look["view"] = tuple(a + (b - a) * 0.4 for a, b in zip(self.look["view"], self.goal))
                         # behind: decode everything, show only the newest
                         if self.q.qsize() <= 2 and self.camera.used():
                             self.camera.show(compose(f, **self.look))

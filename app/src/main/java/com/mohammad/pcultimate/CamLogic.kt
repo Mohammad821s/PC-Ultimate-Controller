@@ -114,12 +114,13 @@ object CamPrefs {
     fun load(c: Context) = p(c).run {
         CamSettings(
             front = getBoolean("front", true), mirror = getBoolean("mirror", false), fill = getBoolean("fill", false),
+            faceLines = getBoolean("faceLines", true), follow = getBoolean("follow", true),
             turn = getInt("turn", 0), home = getString("home", "720")!!, outside = getString("outside", "balanced")!!
         )
     }
 
     fun save(c: Context, s: CamSettings) = p(c).edit().putBoolean("front", s.front).putBoolean("mirror", s.mirror)
-        .putBoolean("fill", s.fill).putInt("turn", s.turn).putString("home", s.home).putString("outside", s.outside).apply()
+        .putBoolean("fill", s.fill).putBoolean("faceLines", s.faceLines).putBoolean("follow", s.follow).putInt("turn", s.turn).putString("home", s.home).putString("outside", s.outside).apply()
 
     private fun month() = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
 
@@ -139,4 +140,8 @@ data class CamSettings(
     val turn: Int = 0,
     val home: String = "720",
     val outside: String = "balanced",
+    /** draw the lines on the face on the phone's screen (the PC never sees them) */
+    val faceLines: Boolean = true,
+    /** while the face is tracked: the PC's picture stays on it */
+    val follow: Boolean = true,
 )

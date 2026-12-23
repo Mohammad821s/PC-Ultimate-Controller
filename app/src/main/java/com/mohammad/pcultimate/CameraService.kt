@@ -49,6 +49,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -74,6 +75,12 @@ object CamState {
     var month by mutableLongStateOf(0L)
     /** the hand is being followed; off again each time the camera is turned on */
     var hands by mutableStateOf(false)
+    /** the face is being followed; off again each time too */
+    var face by mutableStateOf(false)
+    /** the 478 points of the face in the preview, x and y from 0 to 1 */
+    var points by mutableStateOf<FloatArray?>(null)
+    /** what the PC shows while it follows the face: left, top, right, bottom in the preview */
+    var view by mutableStateOf<FloatArray?>(null)
     /** what the hand does also controls the PC */
     var commands by mutableStateOf(true)
     /** joints of the hand in the preview, x and y from 0 to 1 */
@@ -121,7 +128,7 @@ class CameraService : Service() {
     private var pipe: Pipe? = null
     private var outside = false
     private var relayed = false
-    private var settings = CamSettings()
+    @Volatile private var settings = CamSettings()
     private var device: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var cameraId = ""
@@ -147,12 +154,17 @@ class CameraService : Service() {
     private var sent = 0L
     private var uncounted = 0L
     private var ticks = 0
-    private var tracker: HandTracker? = null
+    @Volatile private var tracker: Tracker? = null
+    private var view: View? = null
+    private var viewAt = 0L
     private var reader: ImageReader? = null
     private var lookedAt = 0L
 
-    // hand thread only
+    // tracker thread only
     private var gestures = HandCommands()
+    private var framing: Framing? = null
+    private var lastPoints: FloatArray? = null
+    private var pointsAt = 0L
 
     private val manager by lazy { getSystemService(CameraManager::class.java) }
 
@@ -170,7 +182,7 @@ class CameraService : Service() {
         val away = PcClient.viaRemote || Prefs.host(this).isBlank()
         CamState.apply {
             on = true; live = false; used = false; note = CONNECTING; settings = s; outside = away
-            hands = false; joints = null; command = ""
+            hands = false; joints = null; command = ""; face = false; points = null; view = null
             zoom = 1f; light = false; sent = 0; month = CamPrefs.used(this@CameraService)
         }
         Widgets.refreshSoon(this)
@@ -320,6 +332,7 @@ class CameraService : Service() {
             val again = s.front != settings.front || CamLogic.quality(outside, if (outside) s.outside else s.home) != quality
             if (s.front != settings.front) { zoom = 1f; light = false }
             settings = s
+            if (!s.follow) view = null
             if (again) restart() else look()
         }
     }
@@ -333,32 +346,91 @@ class CameraService : Service() {
         CamState.hands = on
         CamState.joints = null
         letGo()
+        track()
+    }
+
+    /** Starts or stops following the face. */
+    fun face(on: Boolean) {
+        if (CamState.face == on) return
+        CamState.face = on
+        CamState.points = null; CamState.view = null
+        track()
+    }
+
+    private fun track() {
+        val hands = CamState.hands; val face = CamState.face
         cam.post {
             if (stopped) return@post
-            tracker?.close()
-            tracker = if (on) HandTracker(this, { handsFailed() }, ::onHand) else null
-            restart()
+            val was = tracker
+            if (!face && view != null) { view = null; look() }
+            if (hands || face) {
+                val t = was ?: Tracker(this, { face -> main.post { trackingFailed(face) } }, ::onSeen).also { tracker = it }
+                t.hands = hands; t.face = face
+                if (was == null) restart() // the camera has to make pictures for it too
+            } else if (was != null) {
+                was.close()
+                tracker = null
+                restart()
+            }
         }
     }
 
-    private fun handsFailed() {
-        main.post {
-            if (!CamState.hands) return@post
-            Toast.makeText(applicationContext, "Hand tracking doesn't work on this phone", Toast.LENGTH_LONG).show()
-            hands(false)
-        }
+    /** [face]: only the face or only the hands don't work; null: neither. */
+    private fun trackingFailed(face: Boolean?) {
+        if (!CamState.hands && !CamState.face) return
+        val what = when (face) { true -> "Face tracking doesn't"; false -> "Hand tracking doesn't"; null -> "Tracking doesn't" }
+        Toast.makeText(applicationContext, "$what work on this phone", Toast.LENGTH_LONG).show()
+        if (face != true) hands(false)
+        if (face != false) face(false)
     }
 
-    /** From the hand thread, for every picture that was looked at. */
-    private fun onHand(now: Long, hand: HandSeen?, turned: Int) {
-        val what = gestures.next(now, hand?.joints, hand?.aspect ?: 1f, hand?.gesture.orEmpty(), hand?.score ?: 0f, mirror = front, world = hand?.world)
+    /** From the tracker's thread, for every picture that was looked at. */
+    private fun onSeen(s: Seen) {
+        val withHands = tracker?.hands == true
+        val hand = s.hand
+        val what = if (!withHands) emptyList() else gestures.next(s.at, hand?.joints, s.aspect, hand?.gesture.orEmpty(), hand?.score ?: 0f,
+            mirror = front, world = hand?.world, mouth = s.face?.mouth)
+        tracker?.mouth = withHands && gestures.fingerUp && CamState.commands
+
         val shown = CamLogic.rotation(sensor, front, 0, 0)
-        val joints = hand?.let { HandLogic.toPreview(it.joints, turned, shown, front) }
+        fun toPreview(p: FloatArray, turned: Int = s.turned) = HandLogic.toPreview(p, turned, shown, front)
+        val joints = hand?.let { toPreview(it.joints) }
+        val lines = settings.faceLines; val follow = settings.follow
+        val withFace = tracker?.face == true
+        var box: FloatArray? = null
+        if (withFace && follow) {
+            // the PC turns the picture further when asked to by hand
+            val turned = (s.turned + settings.turn) % 360
+            val side = settings.turn % 180 != 0
+            val aspect = if (side) 1 / s.aspect else s.aspect
+            val at = s.face?.let { HandLogic.toPreview(floatArrayOf(it.centerX, it.centerY), s.turned, turned, false) }
+            val height = s.face?.let { if (side) it.height / s.aspect else it.height } ?: 0f
+            val v = (framing ?: Framing().also { framing = it }).next(s.at, at?.get(0) ?: 0f, at?.get(1) ?: 0f, height, aspect)
+            cam.post { show(v) }
+            val h = v.w * aspect / Framing.WIDE
+            box = toPreview(floatArrayOf(v.x - v.w / 2, v.y - h / 2, v.x + v.w / 2, v.y + h / 2), turned)
+        } else framing = null
+        // while the face moves about, a picture is missed now and then: the lines shouldn't blink
+        if (s.face != null) { lastPoints = if (withFace && lines) toPreview(s.face.points) else null; pointsAt = s.at }
+        else if (s.at - pointsAt > 150) lastPoints = null
+        val points = lastPoints.takeIf { withFace && lines }
         main.post {
-            if (!CamState.hands) return@post
+            if (CamState.face) { CamState.points = points; CamState.view = box }
+            if (!CamState.hands || !withHands) return@post
             CamState.joints = joints
             if (CamState.commands) what.forEach { obey(it) } else letGo()
         }
+    }
+
+    /** Camera thread: tells the PC which part to show, when it changed enough to be seen. */
+    private fun show(v: View) {
+        if (tracker?.face != true || !settings.follow) return
+        val old = view
+        val now = SystemClock.uptimeMillis()
+        if (old != null && Math.abs(v.x - old.x) + Math.abs(v.y - old.y) + Math.abs(v.w - old.w) < 0.0008f) return
+        if (now - viewAt < 30) return
+        view = v; viewAt = now
+        look()
     }
 
     // main thread: the pointer still has to go this far, and is the left button down
@@ -411,6 +483,7 @@ class CameraService : Service() {
             HandAction.Forward -> { PcClient.media("right"); say("Forward") }
             HandAction.Back -> { PcClient.media("left"); say("Back") }
             HandAction.FullScreen -> { PcClient.media("fullscreen"); say("Full screen") }
+            HandAction.Mute -> { PcClient.media("mute"); say(when (PcState.muted) { true -> "Sound on"; false -> "Muted"; null -> "Mute" }) }
             HandAction.Release -> {}
         }
     }
@@ -435,7 +508,9 @@ class CameraService : Service() {
 
     private fun look() {
         val rot = CamLogic.rotation(sensor, front, held, settings.turn)
-        pipe?.text(JSONObject().put("t", "cam").put("rot", rot).put("mirror", settings.mirror).put("fill", settings.fill).toString())
+        val o = JSONObject().put("t", "cam").put("rot", rot).put("mirror", settings.mirror).put("fill", settings.fill)
+        view?.let { o.put("view", JSONArray().put(it.x.toDouble()).put(it.y.toDouble()).put(it.w.toDouble())) }
+        pipe?.text(o.toString())
     }
 
     private val available = object : CameraManager.AvailabilityCallback() {
@@ -503,7 +578,7 @@ class CameraService : Service() {
         val image = try { r.acquireLatestImage() } catch (_: IllegalStateException) { null } ?: return@OnImageAvailableListener
         image.use {
             val now = SystemClock.uptimeMillis()
-            // nobody sees the lines: fewer pictures are enough for the commands
+            // nobody sees the lines: fewer pictures are enough
             if (preview == null && now - lookedAt < 60) return@use
             lookedAt = now
             tracker?.look(it, CamLogic.rotation(sensor, front, held, 0), now)
@@ -534,7 +609,7 @@ class CameraService : Service() {
                     override fun onConfigureFailed(s: CameraCaptureSession) {
                         if (mine != run) return
                         // some phones can't make a third picture at the same time
-                        if (reader != null) handsFailed() else fail("Couldn't start the camera")
+                        if (reader != null) main.post { trackingFailed(null) } else fail("Couldn't start the camera")
                     }
                 }))
         } catch (e: Exception) {
@@ -688,7 +763,7 @@ class CameraService : Service() {
     override fun onDestroy() {
         if (instance === this) instance = null
         CamState.on = false; CamState.live = false; CamState.used = false; CamState.light = false
-        CamState.hands = false; CamState.joints = null
+        CamState.hands = false; CamState.joints = null; CamState.face = false; CamState.points = null; CamState.view = null
         Widgets.refreshSoon(this)
         main.removeCallbacksAndMessages(null)
         letGo()

@@ -86,9 +86,25 @@ def pictures():
     full = cam.compose(f, rot=270, fill=True)
     assert full.shape == (720, 1280, 4)
     corners(full, GREEN, WHITE, RED, BLUE)
-    big = av.VideoFrame.from_ndarray(card(1920, 1080), "rgb24").reformat(format="yuv420p")
+    big = av.VideoFrame.from_ndarray(card(1920, 1080), "rgb24").reformat(format="yuv420p", dst_colorspace=1)
     assert cam.compose(big).shape == (1080, 1920, 4)
     assert cam.compose(av.VideoFrame.from_ndarray(card(640, 480), "rgb24")).shape == (720, 1280, 4)
+    # only a part: the corners of the card seen from its middle, however the picture is turned
+    for f2, size in ((f, (720, 1280, 4)), (big, (1080, 1920, 4))):
+        corners(cam.compose(f2, view=(0.5, 0.5, 0.5)), RED, GREEN, BLUE, WHITE)
+        corners(cam.compose(f2, rot=180, view=(0.5, 0.5, 0.5)), WHITE, BLUE, GREEN, RED)
+        corners(cam.compose(f2, rot=90, view=(0.5, 0.5, 1)), BLUE, RED, WHITE, GREEN)
+        corners(cam.compose(f2, rot=270, view=(0.5, 0.5, 0.8)), GREEN, WHITE, RED, BLUE)
+        assert cam.compose(f2, rot=90, view=(0.3, 0.2, 0.7)).shape == size
+    for rot, view, c in ((0, (0.2, 0.2, 0.3), RED), (0, (0.8, 0.8, 0.3), WHITE), (90, (0.25, 0.1, 0.4), BLUE), (90, (0.8, 0.9, 0.4), GREEN),
+                         (180, (0.2, 0.9, 0.3), GREEN), (270, (0.2, 0.1, 0.4), GREEN), (270, (0.8, 0.9, 0.4), BLUE), (0, (0, 0, 0.3), RED)):
+        corners(cam.compose(f, rot=rot, view=view), c, c, c, c)
+    corners(cam.compose(f, mirror=True, view=(0.5, 0.5, 0.5)), GREEN, RED, WHITE, BLUE)
+    assert cam._view([0.5, 0.5, 0.4]) == (0.5, 0.5, 0.4) and cam._view(None) is None and cam._view([1, 2]) is None and cam._view([0.5, 0.5, 9]) is None
+    t = time.time()
+    for _ in range(20):
+        cam.compose(big, view=(0.4, 0.4, 0.5))
+    print(f"following a face: ok, 1080p takes {(time.time() - t) * 50:.1f} ms each")
     t = time.time()
     for _ in range(20):
         cam.compose(big)

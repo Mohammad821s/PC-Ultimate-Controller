@@ -35,9 +35,9 @@ class HandLogicTest {
     private inner class Player(val mirror: Boolean = false) {
         val c = HandCommands(); val out = ArrayList<HandAction>()
         /** [ms] of a pose at 30 pictures a second; [at] gives the joints for 0..1 of that time. */
-        fun show(ms: Int, gesture: String = "None", at: (Float) -> FloatArray?): Player {
+        fun show(ms: Int, gesture: String = "None", mouth: Mouth? = null, at: (Float) -> FloatArray?): Player {
             val from = clock
-            while (clock < from + ms) { out += c.next(clock, at((clock - from) / ms.toFloat()), 1f, gesture, 0.9f, mirror); clock += 33 }
+            while (clock < from + ms) { out += c.next(clock, at((clock - from) / ms.toFloat()), 1f, gesture, 0.9f, mirror, mouth = mouth); clock += 33 }
             return this
         }
         val moves get() = out.filterIsInstance<HandAction.Move>()
@@ -143,6 +143,54 @@ class HandLogicTest {
         assertEquals(listOf(HandAction.FullScreen), Player().show(600, "Closed_Fist") { hand("0000") }.show(100) { hand("0000") }.show(2500, "Open_Palm") { hand("1111") }.out)
         assertEquals(emptyList<HandAction>(), Player().show(200, "Closed_Fist") { hand("0000") }.show(500, "Open_Palm") { hand("1111") }.out)
         assertEquals(emptyList<HandAction>(), Player().show(2000, "Closed_Fist") { hand("0000") }.out)
+    }
+
+    /** The lips are where the middle of the raised index finger is; a face is about twice as long as a hand. */
+    private val lips = Mouth(0.5f - 0.3f * L, 0.6f - 1.75f * L, 1.8f * L, 0f)
+
+    @Test fun fingerOnLipsMutes() {
+        val once = listOf(HandAction.Mute)
+        assertEquals(once, Player().show(700, mouth = lips) { hand("1000") }.rest)
+        // however long it stays, also when a few pictures are missed or the hand hides the face
+        assertEquals(once, Player().show(700, mouth = lips) { hand("1000") }.show(200) { null }.show(2500, mouth = lips) { hand("1000") }.rest)
+        assertEquals(once, Player().show(100, mouth = lips) { hand("1000") }.show(600) { hand("1000") }.rest)
+        // away and back again: sound on
+        assertEquals(once + once, Player().show(700, mouth = lips) { hand("1000") }.show(900, mouth = lips) { null }.show(700, mouth = lips) { hand("1000") }.rest)
+        // the pointer rests meanwhile
+        assertEquals(once, Player().show(700, mouth = lips) { hand("1000", y = it * 0.05f) }.out)
+        // opening the hand afterwards is not play or pause
+        assertEquals(once, Player().show(700, mouth = lips) { hand("1000") }.show(2000, "Open_Palm", lips) { hand("1111") }.rest)
+    }
+
+    @Test fun pointingNearTheFaceDoesNotMute() {
+        val none = emptyList<HandAction>()
+        assertEquals(none, Player().show(1500) { hand("1000") }.rest) // no face
+        assertEquals(none, Player().show(300, mouth = lips) { hand("1000") }.show(300) { null }.rest) // too short
+        assertEquals(none, Player().show(1500, mouth = lips.copy(x = lips.x + 0.1f)) { hand("1000") }.rest) // beside the mouth
+        assertEquals(none, Player().show(1500, mouth = lips.copy(face = 0.9f * L)) { hand("1000") }.rest) // held out to the camera
+        assertEquals(none, Player().show(1500, mouth = lips.copy(lean = 1.5f)) { hand("1000") }.rest) // across the face
+        val passing = Player().show(400, mouth = lips) { hand("1000", x = -1.5f) }.show(600, mouth = lips) { hand("1000", x = -1.5f + 3 * it) }.show(300, mouth = lips) { hand("1000", x = 1.5f) }
+        assertEquals(none, passing.rest)
+        assertTrue(passing.moves.sumOf { it.dx.toDouble() } > 1000)
+        // other gestures in front of the mouth stay what they are
+        assertEquals(listOf(HandAction.PlayPause), Player().show(1500, "Open_Palm", lips) { hand("1111") }.rest)
+        assertTrue(Player().show(400, mouth = lips) { hand("1100") }.show(600, mouth = lips) { hand("1100", y = it) }.rest.all { it is HandAction.Scroll })
+    }
+
+    /** Real people with a finger on their lips; the other real hands with a mouth at the same place. The file isn't in the project (HaGRID, own licence). */
+    @Test fun recordedHush() {
+        val all = (javaClass.getResource("/hush.csv") ?: return).readText().lines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { l -> l.split(",").let { it[0] to FloatArray(42) { i -> 0.5f + it[i + 1].toFloat() * 0.2f } } }
+        fun mutes(j: FloatArray): Boolean {
+            val len = Math.hypot((j[0] - j[18]).toDouble(), (j[1] - j[19]).toDouble()).toFloat()
+            // the lips are at the last joint of the index finger
+            return Player().show(900, mouth = Mouth(j[14], j[15], len * 1.7f, 0f)) { j }.out.contains(HandAction.Mute)
+        }
+        all.groupBy({ it.first }, { mutes(it.second) }).forEach { (k, v) ->
+            val share = v.count { it } * 100 / v.size
+            println("finger on the lips, $k: $share% of ${v.size}")
+            if (k == "mute") assertTrue("$share", share >= 95) else assertTrue("$k $share", share <= 5)
+        }
     }
 
     @Test fun volumeWhileHeld() {

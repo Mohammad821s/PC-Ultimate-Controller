@@ -118,6 +118,8 @@ object PcState {
     var pcLang by mutableStateOf("")
     var media by mutableStateOf<MediaState?>(null)
     var volume by mutableStateOf<Float?>(null)
+    /** null when the PC didn't say */
+    var muted by mutableStateOf<Boolean?>(null)
     /** the PC app is new enough to shut the PC down from the phone */
     var canPower by mutableStateOf(false)
     /** the PC app is new enough to take text and files from the phone */
@@ -365,7 +367,8 @@ object PcClient {
             "waker_state", "waker_link" -> appCtx?.let { PcWaker.onPcMessage(it, j) }
             "volume" -> {
                 val v = if (j.isNull("v")) null else j.optDouble("v").toFloat()
-                main.post { PcState.volume = v; listeners.forEach { it.onVolume(v) } }
+                val quiet = if (v == null || !j.has("muted")) null else j.optBoolean("muted")
+                main.post { PcState.volume = v; PcState.muted = quiet; listeners.forEach { it.onVolume(v) } }
             }
             "shortcuts" -> {
                 val arr = j.optJSONArray("items") ?: JSONArray()
