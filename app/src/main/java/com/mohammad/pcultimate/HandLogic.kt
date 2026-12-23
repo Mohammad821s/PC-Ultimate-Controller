@@ -1,9 +1,26 @@
 package com.mohammad.pcultimate
 
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.hypot
 
-enum class HandCommand(val label: String) {
-    CLICK("Click"), PLAY_PAUSE("Play or pause"), VOLUME_UP("Volume up"), VOLUME_DOWN("Volume down")
+/** What the hand asks for. */
+sealed interface HandAction {
+    /** pointer, in pixels at normal touchpad speed */
+    data class Move(val dx: Float, val dy: Float) : HandAction
+    /** wheel notches; down is positive, the way the hand moved */
+    data class Scroll(val steps: Int) : HandAction
+    /** left button down and up again: a quick one is a click, moving in between drags */
+    data object Press : HandAction
+    data object Release : HandAction
+    data object Drag : HandAction
+    data object RightClick : HandAction
+    data object PlayPause : HandAction
+    data object VolumeUp : HandAction
+    data object VolumeDown : HandAction
+    data object Forward : HandAction
+    data object Back : HandAction
+    data object FullScreen : HandAction
 }
 
 object HandLogic {
@@ -64,64 +81,220 @@ object HandLogic {
     }
 }
 
+/** Takes the trembling out of a moving point: calm when slow, quick when fast (the "one euro" filter). */
+private class Steady {
+    private var last = 0f
+    private var speed = 0f
+    private var fresh = true
+    fun reset() { fresh = true; speed = 0f }
+    fun next(v: Float, dt: Float): Float {
+        if (fresh) { fresh = false; last = v; return v }
+        fun part(cutoff: Float) = 1f / (1f + 1f / (2f * PI.toFloat() * cutoff * dt))
+        speed += ((v - last) / dt - speed) * part(1.5f)
+        last += (v - last) * part(1f + 4f * abs(speed))
+        return last
+    }
+}
+
 /**
- * Turns what the hand does into commands. Everything has to be held for a moment, so passing movements do nothing:
- * thumb and index finger together = click, open palm = play or pause (once), thumb up or down = volume while it is held.
+ * Turns what the hand does into actions. A pose has to be held for a moment, so passing movements do nothing.
+ *
+ * index finger alone: pointer; thumb and index together: left button; thumb and middle: right click;
+ * index and middle side by side: scroll; open palm held still: play or pause; open palm moved fast sideways: skip;
+ * fist, then open: full screen; thumb up or down: volume.
+ *
+ * Distances are in hand lengths (wrist to middle knuckle), so it works the same near and far.
  */
 class HandCommands {
-    private var pose = ""
+    private enum class Pose { NONE, POINT, PINCH, RIGHT, SCROLL, PALM, FIST, UP, DOWN }
+    private class Spot(val t: Long, val x: Float, val y: Float)
+
+    private var pose = Pose.NONE
     private var since = 0L
     private var seen = 0L
+    private var next = Pose.NONE
+    private var nextSince = 0L
     private var fired = false
-    private var nextStep = 0L
-    private var openAt = NEVER
-    private var clickedAt = NEVER
+    private var step = 0L
 
-    /** For each picture. [joints] null: no hand. [aspect]: picture width / height. [gesture]: what the model calls it. */
-    fun next(now: Long, joints: FloatArray?, aspect: Float, gesture: String, score: Float): HandCommand? {
-        val p = if (joints == null) "" else pose(now, joints, aspect, gesture, score)
-        if (p != pose) {
-            // one or two missed pictures don't interrupt what the hand is doing
-            if (pose.isNotEmpty() && now - seen < GAP) return null
-            pose = p; since = now; fired = false
-        }
-        seen = now
+    private var openAt = NEVER
+    private var openMiddleAt = NEVER
+    private var fistAt = NEVER
+    /** the palm already did something, or a click opened into one: it has to go away before it counts again */
+    private var palmUsed = false
+    private var stillAt = NEVER
+    private var stillX = 0f
+    private var stillY = 0f
+    private var holdSince = NEVER
+    private var holdX = 0f
+    private var holdY = 0f
+    private var skippedAt = NEVER
+    private var skippedRight = false
+    private val trail = ArrayDeque<Spot>()
+
+    private var length = 0f
+    private var lastSeen = 0L
+    private val steadyX = Steady()
+    private val steadyY = Steady()
+    private var x = 0f
+    private var y = 0f
+    private var hasPlace = false
+    private var pressed = false
+    private var dragging = false
+    private var pinchX = 0f
+    private var pinchY = 0f
+    private var wheel = 0f
+
+    /**
+     * For each picture. [joints] null: no hand. [aspect]: picture width / height. [gesture]: what the model calls it.
+     * [mirror]: right in the picture is left for the person (front camera).
+     */
+    fun next(now: Long, joints: FloatArray?, aspect: Float, gesture: String, score: Float, mirror: Boolean = false): List<HandAction> {
+        val out = ArrayList<HandAction>(2)
+        val p = if (joints == null) Pose.NONE else see(now, joints, aspect, gesture, score)
+        val before = pose
+        change(now, p, joints != null, out)
+        if (joints == null) { if (now - lastSeen > GAP) forget(); return out }
+
+        val dt = ((now - lastSeen).coerceIn(5, 100)) / 1000f
+        lastSeen = now
+        // the knuckles stay put while the fingers close for a click; the finger tips don't
+        val kx = (joints[10] + joints[18]) / 2 * aspect * (if (mirror) -1 else 1) / length
+        val ky = (joints[11] + joints[19]) / 2 / length
+        val nx = steadyX.next(kx, dt); val ny = steadyY.next(ky, dt)
+        val dx = if (hasPlace) nx - x else 0f
+        val dy = if (hasPlace) ny - y else 0f
+        x = nx; y = ny; hasPlace = true
+        trail.addLast(Spot(now, kx, ky))
+        while (now - trail.first().t > 200) trail.removeFirst()
+
+        // only while the pose is really there in this picture
+        if (p != pose) return out
         val held = now - since
-        return when (p) {
-            PINCH -> if (!fired && held >= 100) { fired = true; clickedAt = now; openAt = NEVER; HandCommand.CLICK } else null
-            // opening the fingers after a click is not an open palm
-            PALM -> if (!fired && held >= HOLD && now - clickedAt > 1500) { fired = true; HandCommand.PLAY_PAUSE } else null
-            UP, DOWN -> if (held >= HOLD && (!fired || now >= nextStep)) {
-                fired = true; nextStep = now + STEP
-                if (p == UP) HandCommand.VOLUME_UP else HandCommand.VOLUME_DOWN
-            } else null
-            else -> null
+        when (pose) {
+            Pose.POINT -> if (held >= 100 && gap(joints, aspect, 8) > 0.42f) move(dx, dy, dt, out)
+            Pose.PINCH -> {
+                if (!pressed && !fired && held >= 100) {
+                    fired = true; pressed = true; dragging = false; palmUsed = true
+                    pinchX = x; pinchY = y
+                    out.add(HandAction.Press)
+                } else if (pressed) {
+                    if (!dragging && hypot(x - pinchX, y - pinchY) > 0.15f) { dragging = true; out.add(HandAction.Drag) }
+                    if (dragging) move(dx, dy, dt, out)
+                }
+            }
+            Pose.RIGHT -> if (!fired && held >= 100) { fired = true; palmUsed = true; out.add(HandAction.RightClick) }
+            Pose.SCROLL -> if (held >= 130) {
+                if (before != Pose.SCROLL) wheel = 0f
+                wheel += dy / NOTCH
+                val n = wheel.toInt()
+                if (n != 0) { wheel -= n; out.add(HandAction.Scroll(n)) }
+            }
+            Pose.PALM -> palm(now, held, out)
+            Pose.FIST -> if (held >= 400) fistAt = now
+            Pose.UP, Pose.DOWN -> if (held >= 500 && (!fired || now >= step)) {
+                fired = true; step = now + 200
+                out.add(if (pose == Pose.UP) HandAction.VolumeUp else HandAction.VolumeDown)
+            }
+            Pose.NONE -> {}
         }
+        return out
     }
 
-    private fun pose(now: Long, j: FloatArray, aspect: Float, gesture: String, score: Float): String {
-        fun apart(a: Int, b: Int) = hypot((j[a * 2] - j[b * 2]) * aspect, j[a * 2 + 1] - j[b * 2 + 1])
-        val hand = maxOf(apart(0, 9), apart(5, 17) * 1.2f)
-        if (hand <= 0f) return ""
-        val gap = apart(4, 8) / hand
+    private fun palm(now: Long, held: Long, out: MutableList<HandAction>) {
+        if (held < 60) return
+        if (now - fistAt < 900) {
+            fistAt = NEVER; palmUsed = true; stillAt = NEVER
+            out.add(HandAction.FullScreen)
+            return
+        }
+        val here = trail.last()
+        val still = held >= 200 && trail.all { hypot(it.x - here.x, it.y - here.y) < 0.25f }
+        if (still) { stillAt = now; stillX = here.x; stillY = here.y }
+        // a skip starts from a hand that was still, so raising or lowering the hand isn't one
+        if (now - stillAt < 400) {
+            val across = here.x - stillX
+            val right = across > 0
+            if (abs(across) > 1.1f && abs(here.y - stillY) < abs(across) * 0.6f &&
+                now - skippedAt > (if (right == skippedRight) 500 else 1500)) { // the hand coming back is not a skip
+                skippedAt = now; skippedRight = right; palmUsed = true; stillAt = NEVER
+                out.add(if (right) HandAction.Forward else HandAction.Back)
+                return
+            }
+        }
+        // the hold starts again after moving, slowly too
+        if (!still || hypot(here.x - holdX, here.y - holdY) > 0.35f) { holdSince = now - minOf(held, 200); holdX = here.x; holdY = here.y }
+        else if (!palmUsed && now - maxOf(holdSince, since) >= 700) { palmUsed = true; out.add(HandAction.PlayPause) }
+    }
+
+    private fun move(dx: Float, dy: Float, dt: Float, out: MutableList<HandAction>) {
+        val far = hypot(dx, dy)
+        if (far < 0.0015f) return
+        // slow for aiming, fast for crossing the screen
+        val gain = 900f * (0.45f + 0.45f * minOf(far / dt, 3f))
+        out.add(HandAction.Move(dx * gain, dy * gain))
+    }
+
+    /** Takes over the new pose once it is certain. */
+    private fun change(now: Long, p: Pose, hand: Boolean, out: MutableList<HandAction>) {
+        if (p == pose) { seen = now; next = p; return }
+        if (p != next) { next = p; nextSince = now }
+        val sure = when {
+            pose == Pose.NONE -> true
+            // a missed picture or two don't interrupt; fingers seen opening do, so a double click works
+            p == Pose.NONE && !(hand && (pose == Pose.PINCH || pose == Pose.RIGHT)) -> now - seen >= GAP
+            else -> now - nextSince >= 30
+        }
+        if (!sure) return
+        if (pressed) { pressed = false; dragging = false; out.add(HandAction.Release) }
+        if (p == Pose.POINT || p == Pose.SCROLL || (p == Pose.NONE && !hand)) palmUsed = false
+        pose = p; since = if (p == Pose.NONE) now else nextSince; seen = now; fired = false; wheel = 0f
+    }
+
+    private fun forget() {
+        steadyX.reset(); steadyY.reset(); trail.clear(); hasPlace = false; length = 0f
+        stillAt = NEVER; palmUsed = false
+    }
+
+    private fun apart(j: FloatArray, aspect: Float, a: Int, b: Int) =
+        hypot((j[a * 2] - j[b * 2]) * aspect, j[a * 2 + 1] - j[b * 2 + 1])
+    private fun hand(j: FloatArray, aspect: Float) = maxOf(apart(j, aspect, 0, 9), apart(j, aspect, 5, 17) * 1.2f, 1e-4f)
+    private fun gap(j: FloatArray, aspect: Float, tip: Int) = apart(j, aspect, 4, tip) / hand(j, aspect)
+
+    private fun see(now: Long, j: FloatArray, aspect: Float, gesture: String, score: Float): Pose {
+        val hand = hand(j, aspect)
+        length = if (length == 0f) hand else length + (hand - length) * 0.08f
+        fun reach(tip: Int) = apart(j, aspect, tip, 0) / hand
+        fun bend(tip: Int) = apart(j, aspect, tip, 0) / maxOf(apart(j, aspect, tip - 2, 0), 1e-4f)
+        fun up(tip: Int) = bend(tip) > 1.12f
+        fun down(tip: Int) = bend(tip) < 1.05f
+
+        val index = gap(j, aspect, 8); val middle = gap(j, aspect, 12)
+        if (index > 0.4f) openAt = now
+        if (middle > 0.4f) openMiddleAt = now
+        // what is already pinched stays so until it clearly opens
+        if (pose == Pose.PINCH && index < 0.36f && reach(8) > 0.95f) return Pose.PINCH
+        if (pose == Pose.RIGHT && middle < 0.36f) return Pose.RIGHT
+
         val known = if (score >= 0.6f) gesture else ""
-        if (known == "Thumb_Up") return UP
-        if (known == "Thumb_Down") return DOWN
-        if (known == "Closed_Fist") return ""
-        // a click needs the fingers to come together, and the index finger away from the palm (a fist isn't a click)
-        if (gap > 0.4f) openAt = now
-        if (gap < (if (pose == PINCH) 0.36f else 0.24f) && apart(8, 0) / hand > 1.05f && (pose == PINCH || now - openAt < 1500)) return PINCH
-        return if (known == "Open_Palm" && gap > 0.45f) PALM else ""
+        if (known == "Thumb_Up") return Pose.UP
+        if (known == "Thumb_Down") return Pose.DOWN
+        // the fingers have to come together in view, and away from the palm (a fist isn't a click)
+        if (index < 0.24f && index <= middle && reach(8) > 1.05f && now - openAt < 1500) return Pose.PINCH
+        if (middle < 0.24f && index > 0.3f && reach(12) > 1.15f && now - openMiddleAt < 1500) return Pose.RIGHT
+        if (known == "Closed_Fist") return Pose.FIST
+        if (up(8) && down(16) && down(20)) {
+            if (down(12)) return Pose.POINT
+            if (up(12) && apart(j, aspect, 8, 12) / hand < 0.5f) return Pose.SCROLL
+        }
+        if (up(8) && up(12) && up(16) && up(20) && index > 0.45f && (known == "Open_Palm" || pose == Pose.PALM)) return Pose.PALM
+        return Pose.NONE
     }
 
     private companion object {
-        const val PINCH = "pinch"
-        const val PALM = "palm"
-        const val UP = "up"
-        const val DOWN = "down"
-        const val HOLD = 500L
-        const val STEP = 200L
         const val GAP = 150L
+        /** how far the hand moves for one notch of the wheel */
+        const val NOTCH = 0.13f
         const val NEVER = -1_000_000L
     }
 }

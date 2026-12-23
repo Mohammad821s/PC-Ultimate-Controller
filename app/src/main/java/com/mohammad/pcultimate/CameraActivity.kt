@@ -22,7 +22,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -210,6 +212,8 @@ internal fun CameraScreen(
             Tool(R.drawable.ic_hand, "Hands", CamState.hands, m, enabled = CamState.on) { onHands(!CamState.hands) }
         }
 
+        var guide by remember { mutableStateOf(false) }
+        if (guide) GestureGuide { guide = false }
         if (CamState.hands) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
                 .toggleable(CamState.commands, role = Role.Switch) { CamState.commands = it }.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -217,8 +221,9 @@ internal fun CameraScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Hand commands", style = MaterialTheme.typography.labelLarge, color = Color.White)
-                Text("Pinch: click. Open palm: play or pause. Thumb up or down: volume.", style = MaterialTheme.typography.bodySmall, color = Soft)
+                Text("Point to move, pinch to click", style = MaterialTheme.typography.bodySmall, color = Soft)
             }
+            TextButton(onClick = { guide = true }) { Text("Gestures") }
             Switch(checked = CamState.commands, onCheckedChange = null)
         }
 
@@ -254,6 +259,37 @@ internal fun CameraScreen(
     }
 }
 
+private val gestureList = listOf(
+    "Move the pointer" to "Index finger up, the others closed. Move your hand.",
+    "Click" to "Touch thumb and index finger together. Twice for a double click.",
+    "Drag" to "Keep them together and move your hand.",
+    "Right click" to "Touch thumb and middle finger together.",
+    "Scroll" to "Index and middle finger up, side by side. Move up or down.",
+    "Play or pause" to "Open palm, still for a moment.",
+    "Forward or back" to "Open palm, still, then a quick move right or left.",
+    "Full screen" to "Make a fist for a moment, then open it.",
+    "Volume" to "Thumb up or thumb down, as long as you hold it.",
+)
+
+@Composable
+internal fun GestureGuide(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        title = { Text("Gestures") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                gestureList.forEach { (name, how) ->
+                    Column {
+                        Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(how, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    )
+}
+
 /** The lines on the fingers and the dots on the joints. */
 @Composable
 private fun HandLines(modifier: Modifier) {
@@ -277,7 +313,7 @@ private fun CommandShown(modifier: Modifier) {
     val first = remember { count }
     LaunchedEffect(count) { if (count != first) { shown = true; delay(1000); shown = false } }
     val what = CamState.command
-    if (shown && what != null) Text(what.label, modifier.clip(CircleShape).background(Ink.copy(alpha = 0.8f)).padding(horizontal = 18.dp, vertical = 9.dp),
+    if (shown && what.isNotEmpty()) Text(what, modifier.clip(CircleShape).background(Ink.copy(alpha = 0.8f)).padding(horizontal = 18.dp, vertical = 9.dp),
         style = MaterialTheme.typography.titleSmall, color = Color.White)
 }
 

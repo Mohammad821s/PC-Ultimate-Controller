@@ -4,47 +4,114 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HandLogicTest {
-    /** Upright hand: wrist at the bottom, thumb tip [gap] hand lengths from the index tip. */
-    private fun hand(gap: Float, indexUp: Float = 0.35f): FloatArray {
-        val j = FloatArray(42) { 0.5f }
-        fun put(i: Int, x: Float, y: Float) { j[i * 2] = x; j[i * 2 + 1] = y }
-        put(0, 0.5f, 0.8f); put(9, 0.5f, 0.6f); put(5, 0.45f, 0.6f); put(17, 0.58f, 0.62f)
-        put(8, 0.45f, 0.8f - indexUp); put(4, 0.45f - 0.2f * gap, 0.8f - indexUp)
+    private val L = 0.2f // hand length in the picture
+    private var clock = 1000L
+
+    /**
+     * A hand moved by [x], [y] hand lengths; [up]: which of index, middle, ring and little finger are straight.
+     * [touch]: the finger tip (8 or 12) the thumb is on, [spread]: between index and middle tip.
+     */
+    private fun hand(up: String, x: Float = 0f, y: Float = 0f, touch: Int = 0, near: Float = 0.1f, spread: Float = 0.3f): FloatArray {
+        val j = FloatArray(42)
+        fun put(i: Int, px: Float, py: Float) { j[i * 2] = 0.5f + (px + x) * L; j[i * 2 + 1] = 0.6f + (py + y) * L }
+        put(0, 0f, 0f); put(1, -0.3f, -0.2f); put(2, -0.5f, -0.45f); put(3, -0.65f, -0.65f); put(4, -0.8f, -0.85f)
+        for (f in 0..3) {
+            val at = 5 + f * 4; val kx = -0.3f + 0.2f * f + if (f == 0) 0.3f - spread else 0f
+            val straight = up[f] == '1'
+            put(at, -0.3f + 0.2f * f, -1f); put(at + 1, kx, -1.35f)
+            put(at + 2, kx, if (straight) -1.65f else -1.1f); put(at + 3, kx, if (straight) -1.9f else -0.75f)
+        }
+        if (touch != 0) {
+            put(touch, -0.45f, -1.35f); put(4, -0.45f - near, -1.35f)
+        }
         return j
     }
 
-    /** Plays poses (milliseconds, joints, gesture) at 30 pictures a second and collects the commands. */
-    private fun play(vararg parts: Triple<Int, FloatArray?, String>): List<HandCommand> {
-        val c = HandCommands(); val out = ArrayList<HandCommand>(); var t = 1000L
-        for ((ms, j, g) in parts) { val end = t + ms; while (t < end) { c.next(t, j, 1f, g, 0.9f)?.let { out.add(it) }; t += 33 } }
-        return out
+    private inner class Player(val mirror: Boolean = false) {
+        val c = HandCommands(); val out = ArrayList<HandAction>()
+        /** [ms] of a pose at 30 pictures a second; [at] gives the joints for 0..1 of that time. */
+        fun show(ms: Int, gesture: String = "None", at: (Float) -> FloatArray?): Player {
+            val from = clock
+            while (clock < from + ms) { out += c.next(clock, at((clock - from) / ms.toFloat()), 1f, gesture, 0.9f, mirror); clock += 33 }
+            return this
+        }
+        val moves get() = out.filterIsInstance<HandAction.Move>()
+        val rest get() = out.filter { it !is HandAction.Move }
     }
-    private val open = hand(1f); private val closed = hand(0.1f)
+    private val click = listOf(HandAction.Press, HandAction.Release)
 
-    @Test fun pinchClicksOnce() {
-        assertEquals(listOf(HandCommand.CLICK), play(Triple(300, open, "None"), Triple(1500, closed, "None")))
-        assertEquals(2, play(Triple(300, open, ""), Triple(200, closed, ""), Triple(400, open, ""), Triple(200, closed, "")).size)
+    @Test fun pointerFollows() {
+        val p = Player().show(300) { hand("1000") }.show(600) { hand("1000", x = it) }.show(200) { hand("1000", x = 1f) }
+        assertEquals(emptyList<HandAction>(), p.rest)
+        assertTrue("${p.moves.sumOf { it.dx.toDouble() }}", p.moves.sumOf { it.dx.toDouble() } in 700.0..1500.0)
+        assertTrue(Math.abs(p.moves.sumOf { it.dy.toDouble() }) < 20)
+        val m = Player(mirror = true).show(300) { hand("1000") }.show(600) { hand("1000", x = it) }
+        assertTrue(m.moves.sumOf { it.dx.toDouble() } < -600)
     }
 
-    @Test fun accidentsDoNothing() {
-        assertEquals(emptyList<HandCommand>(), play(Triple(2000, closed, "None"))) // came in already closed
-        assertEquals(emptyList<HandCommand>(), play(Triple(300, open, ""), Triple(60, closed, ""), Triple(300, open, "")))
-        assertEquals(emptyList<HandCommand>(), play(Triple(300, open, ""), Triple(900, hand(0.1f, 0.18f), "Closed_Fist")))
-        assertEquals(emptyList<HandCommand>(), play(Triple(300, open, "Open_Palm"), Triple(300, null, "")))
+    @Test fun tremblingStaysPut() {
+        val r = java.util.Random(1)
+        val p = Player().show(3000) { hand("1000", x = r.nextGaussian().toFloat() * 0.006f, y = r.nextGaussian().toFloat() * 0.006f) }
+        var x = 0f; var y = 0f; var far = 0f
+        p.moves.forEach { x += it.dx; y += it.dy; far = maxOf(far, Math.hypot(x.toDouble(), y.toDouble()).toFloat()) }
+        assertTrue("wandered $far px", far < 8f)
     }
 
-    @Test fun palmOnceThenAgain() {
-        assertEquals(listOf(HandCommand.PLAY_PAUSE), play(Triple(4000, open, "Open_Palm")))
-        assertEquals(2, play(Triple(900, open, "Open_Palm"), Triple(400, null, ""), Triple(900, open, "Open_Palm")).size)
-        // a flicker of the model is not a second time
-        assertEquals(1, play(Triple(900, open, "Open_Palm"), Triple(66, null, ""), Triple(900, open, "Open_Palm")).size)
-        assertEquals(listOf(HandCommand.CLICK), play(Triple(300, open, ""), Triple(200, closed, ""), Triple(1000, open, "Open_Palm")))
+    @Test fun clickDoubleClickDrag() {
+        val p = Player().show(400) { hand("1000") }.show(200) { hand("1000", touch = 8) }.show(300) { hand("1000") }
+        assertEquals(click, p.rest)
+        assertTrue("pointer jumped while clicking", p.moves.all { Math.abs(it.dx) + Math.abs(it.dy) < 1 })
+        val d = Player().show(400) { hand("1000") }.show(170) { hand("1000", touch = 8) }.show(135) { hand("1000") }.show(170) { hand("1000", touch = 8) }.show(300) { hand("1000") }
+        assertEquals(click + click, d.rest)
+        val g = Player().show(400) { hand("1000") }.show(200) { hand("1000", touch = 8) }.show(600) { hand("1000", x = it, touch = 8) }.show(200) { hand("1000", x = 1f) }
+        assertEquals(listOf(HandAction.Press, HandAction.Drag, HandAction.Release), g.rest)
+        assertTrue(g.moves.sumOf { it.dx.toDouble() } > 500)
+    }
+
+    @Test fun buttonIsLetGoWhenTheHandLeaves() {
+        assertEquals(click, Player().show(400) { hand("1000") }.show(300) { hand("1000", touch = 8) }.show(300) { null }.rest)
+        // one missed picture doesn't
+        assertEquals(click, Player().show(400) { hand("1000") }.show(200) { hand("1000", touch = 8) }.show(66) { null }.show(200) { hand("1000", touch = 8) }.show(200) { hand("1000") }.rest)
+    }
+
+    @Test fun rightClickAndScroll() {
+        assertEquals(listOf(HandAction.RightClick), Player().show(400) { hand("1100") }.show(500) { hand("1011", touch = 12) }.show(300) { hand("1100") }.rest)
+        val s = Player().show(400) { hand("1100") }.show(600) { hand("1100", y = it) }.show(200) { hand("1100", y = 1f) }
+        assertTrue(s.out.all { it is HandAction.Scroll })
+        assertTrue("${s.out}", s.out.sumOf { (it as HandAction.Scroll).steps } in 6..8)
+        assertEquals(emptyList<HandAction>(), Player().show(400) { hand("1100", spread = 0.9f) }.show(600) { hand("1100", y = it, spread = 0.9f) }.out)
+    }
+
+    @Test fun palm() {
+        assertEquals(listOf(HandAction.PlayPause), Player().show(4000, "Open_Palm") { hand("1111") }.out)
+        assertEquals(2, Player().show(1000, "Open_Palm") { hand("1111") }.show(400) { null }.show(1000, "Open_Palm") { hand("1111") }.out.size)
+        assertEquals(1, Player().show(1000, "Open_Palm") { hand("1111") }.show(66) { null }.show(1000, "Open_Palm") { hand("1111") }.out.size)
+        // a hand that opens after a click and stays open
+        assertEquals(click, Player().show(400) { hand("1000") }.show(200) { hand("1000", touch = 8) }.show(3000, "Open_Palm") { hand("1111") }.rest)
+    }
+
+    @Test fun skipping() {
+        fun swipe(to: Float) = Player().show(400, "Open_Palm") { hand("1111") }.show(260) { hand("1111", x = to * it) }
+        assertEquals(listOf(HandAction.Forward), swipe(1.8f).show(1500, "Open_Palm") { hand("1111", x = 1.8f) }.out)
+        assertEquals(listOf(HandAction.Back), swipe(-1.8f).out)
+        // the hand coming back
+        assertEquals(listOf(HandAction.Forward), swipe(1.8f).show(300, "Open_Palm") { hand("1111", x = 1.8f) }.show(300, "Open_Palm") { hand("1111", x = 1.8f * (1 - it)) }.show(500, "Open_Palm") { hand("1111") }.out)
+        // raised from the side, moved slowly, moved up
+        assertEquals(emptyList<HandAction>(), Player().show(300, "Open_Palm") { hand("1111", x = 2f * it) }.show(300, "Open_Palm") { hand("1111", x = 2f) }.out)
+        assertEquals(emptyList<HandAction>(), Player().show(300, "Open_Palm") { hand("1111") }.show(1500, "Open_Palm") { hand("1111", x = 1.8f * it) }.out)
+        assertEquals(emptyList<HandAction>(), Player().show(400, "Open_Palm") { hand("1111") }.show(260) { hand("1111", y = -1.8f * it) }.out)
+    }
+
+    @Test fun fullScreen() {
+        assertEquals(listOf(HandAction.FullScreen), Player().show(600, "Closed_Fist") { hand("0000") }.show(100) { hand("0000") }.show(2500, "Open_Palm") { hand("1111") }.out)
+        assertEquals(emptyList<HandAction>(), Player().show(200, "Closed_Fist") { hand("0000") }.show(500, "Open_Palm") { hand("1111") }.out)
+        assertEquals(emptyList<HandAction>(), Player().show(2000, "Closed_Fist") { hand("0000") }.out)
     }
 
     @Test fun volumeWhileHeld() {
-        val up = play(Triple(1600, open, "Thumb_Up"))
-        assertTrue("$up", up.size in 5..7 && up.all { it == HandCommand.VOLUME_UP })
-        assertEquals(HandCommand.VOLUME_DOWN, play(Triple(600, open, "Thumb_Down")).first())
+        val up = Player().show(1600, "Thumb_Up") { hand("0000") }.out
+        assertTrue("$up", up.size in 5..7 && up.all { it == HandAction.VolumeUp })
+        assertEquals(HandAction.VolumeDown, Player().show(600, "Thumb_Down") { hand("0000") }.out.first())
     }
 
     @Test fun jointsLandOnThePreview() {

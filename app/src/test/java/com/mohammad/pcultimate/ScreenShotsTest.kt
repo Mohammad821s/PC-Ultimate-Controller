@@ -85,13 +85,19 @@ class ScreenShotsTest {
         shot("s9_hands")
         full.value = true
         rule.waitForIdle()
-        CamState.command = HandCommand.VOLUME_UP; CamState.commandCount++
+        CamState.command = "Volume up"; CamState.commandCount++
         rule.mainClock.autoAdvance = false
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(300)
         shot("s10_hands_full")
         rule.mainClock.autoAdvance = true
         CamState.hands = false; CamState.joints = null
         CamState.live = false; CamState.on = false; CamState.outside = false; CamState.month = 0
+    }
+
+    @Test fun gestures() {
+        setUp()
+        rule.setContent { AppTheme { GestureGuide {} } }
+        rule.onNodeWithText("Right click").assertExists()
     }
 
     /** His phone: a larger display size, 384 dp wide. */

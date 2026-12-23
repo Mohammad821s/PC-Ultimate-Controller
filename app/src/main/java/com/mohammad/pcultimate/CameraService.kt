@@ -78,7 +78,7 @@ object CamState {
     var commands by mutableStateOf(true)
     /** joints of the hand in the preview, x and y from 0 to 1 */
     var joints by mutableStateOf<FloatArray?>(null)
-    var command by mutableStateOf<HandCommand?>(null)
+    var command by mutableStateOf("")
     /** counts commands, so the same one twice is shown twice */
     var commandCount by mutableStateOf(0)
 }
@@ -165,11 +165,12 @@ class CameraService : Service() {
         if (started) return START_NOT_STICKY
         started = true
         instance = this
+        AppSettings.load(this)
         val s = CamPrefs.load(this)
         val away = PcClient.viaRemote || Prefs.host(this).isBlank()
         CamState.apply {
             on = true; live = false; used = false; note = CONNECTING; settings = s; outside = away
-            hands = false; joints = null; command = null
+            hands = false; joints = null; command = ""
             zoom = 1f; light = false; sent = 0; month = CamPrefs.used(this@CameraService)
         }
         Widgets.refreshSoon(this)
@@ -331,6 +332,7 @@ class CameraService : Service() {
         if (CamState.hands == on) return
         CamState.hands = on
         CamState.joints = null
+        letGo()
         cam.post {
             if (stopped) return@post
             tracker?.close()
@@ -349,28 +351,71 @@ class CameraService : Service() {
 
     /** From the hand thread, for every picture that was looked at. */
     private fun onHand(now: Long, hand: HandSeen?, turned: Int) {
-        val what = gestures.next(now, hand?.joints, hand?.aspect ?: 1f, hand?.gesture.orEmpty(), hand?.score ?: 0f)
+        val what = gestures.next(now, hand?.joints, hand?.aspect ?: 1f, hand?.gesture.orEmpty(), hand?.score ?: 0f, mirror = front)
         val shown = CamLogic.rotation(sensor, front, 0, 0)
         val joints = hand?.let { HandLogic.toPreview(it.joints, turned, shown, front) }
         main.post {
             if (!CamState.hands) return@post
             CamState.joints = joints
-            if (what != null && CamState.commands) obey(what)
+            if (CamState.commands) what.forEach { obey(it) } else letGo()
         }
     }
 
-    private fun obey(what: HandCommand) {
+    // main thread: the pointer still has to go this far, and is the left button down
+    private var goX = 0f
+    private var goY = 0f
+    private var gliding = false
+    private var holding = false
+    private var dragged = false
+
+    /** Hands are seen 30 times a second; the pointer moves in smaller steps in between. */
+    private val glide = object : Runnable {
+        override fun run() {
+            val last = goX * goX + goY * goY < 16f // below this a step would round to nothing
+            val x = (if (last) goX else goX * 0.35f).toInt()
+            val y = (if (last) goY else goY * 0.35f).toInt()
+            goX -= x; goY -= y
+            if (x != 0 || y != 0) PcClient.move(x, y)
+            gliding = !last
+            if (gliding) main.postDelayed(this, 8)
+        }
+    }
+
+    private fun letGo() {
+        goX = 0f; goY = 0f
+        if (holding) { holding = false; PcClient.button("left", false) }
+    }
+
+    private fun obey(what: HandAction) {
+        if (what == HandAction.Release) {
+            val click = holding && !dragged
+            letGo()
+            if (click) say("Click")
+            return
+        }
         // a command that waits for the connection would surprise later
         if (!PcClient.connected && !BtHid.active) { PcClient.connect(); return }
         when (what) {
-            HandCommand.CLICK -> PcClient.click("left")
-            HandCommand.PLAY_PAUSE -> PcClient.media("playpause")
-            HandCommand.VOLUME_UP -> PcClient.media("volup")
-            HandCommand.VOLUME_DOWN -> PcClient.media("voldown")
+            is HandAction.Move -> {
+                goX += what.dx * AppSettings.sensitivity / 2f
+                goY += what.dy * AppSettings.sensitivity / 2f
+                if (!gliding) { gliding = true; glide.run() }
+            }
+            is HandAction.Scroll -> PcClient.scroll(if (AppSettings.naturalScroll) what.steps else -what.steps)
+            HandAction.Press -> { goX = 0f; goY = 0f; holding = true; dragged = false; PcClient.button("left", true) }
+            HandAction.Drag -> { dragged = true; say("Drag") }
+            HandAction.RightClick -> { PcClient.click("right"); say("Right click") }
+            HandAction.PlayPause -> { PcClient.media("playpause"); say("Play or pause") }
+            HandAction.VolumeUp -> { PcClient.media("volup"); say("Volume up") }
+            HandAction.VolumeDown -> { PcClient.media("voldown"); say("Volume down") }
+            HandAction.Forward -> { PcClient.media("right"); say("Forward") }
+            HandAction.Back -> { PcClient.media("left"); say("Back") }
+            HandAction.FullScreen -> { PcClient.media("fullscreen"); say("Full screen") }
+            HandAction.Release -> {}
         }
-        CamState.command = what
-        CamState.commandCount++
     }
+
+    private fun say(what: String) { CamState.command = what; CamState.commandCount++ }
 
     /** The picture on the phone's own screen, or null when that screen closes. [t] is released here afterwards. */
     fun preview(t: SurfaceTexture?) {
@@ -516,6 +561,7 @@ class CameraService : Service() {
 
     private fun closeCamera() {
         run++
+        main.post { letGo() } // no more pictures: nobody would see the fingers open
         try { session?.close() } catch (_: Exception) {}
         session = null
         device?.close()
@@ -645,6 +691,7 @@ class CameraService : Service() {
         CamState.hands = false; CamState.joints = null
         Widgets.refreshSoon(this)
         main.removeCallbacksAndMessages(null)
+        letGo()
         turning?.disable()
         manager.unregisterAvailabilityCallback(available)
         ws?.close(1000, null)

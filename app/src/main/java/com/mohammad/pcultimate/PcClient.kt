@@ -432,6 +432,9 @@ object PcClient {
     }
     fun sendRaw(o: JSONObject) = send(o, queueIfOffline = false)
     fun click(button: String) = if (BtHid.active) BtHid.click(button) else send(JSONObject().put("t", "click").put("b", button))
+    /** Mouse button held or let go. Letting go is kept for later when offline, so the PC never stays with it pressed. */
+    fun button(b: String, down: Boolean) =
+        if (BtHid.active) BtHid.button(b, down) else send(JSONObject().put("t", "button").put("b", b).put("down", down), !down)
     fun key(k: String) = if (BtHid.active) BtHid.key(k) else send(JSONObject().put("t", "key").put("k", k))
     fun text(s: String) = if (BtHid.active) BtHid.text(s) { keysForChar(it) } else send(JSONObject().put("t", "text").put("s", s))
     /** Key held down / let go, by name ("ctrl", "a", "f5", "left"...). Never queued: a late key is worse than none. */
