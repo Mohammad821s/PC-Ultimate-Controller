@@ -17,7 +17,7 @@
 #include <ArduinoJson.h>
 #include "roots.h"
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 #define LED_PIN 2
 #define BOOT_PIN 0
 #define DISCOVERY_PORT 8768
@@ -31,6 +31,7 @@ String relayHost, roomId, wakerKey, pcMac;
 bool linked = false;
 bool relayUp = false;
 unsigned long lastPing = 0, bootDown = 0, lastBlink = 0;
+unsigned long wifiLost = 0, lastRetry = 0, relayLost = 0;
 
 void led(bool on) { digitalWrite(LED_PIN, on ? HIGH : LOW); }
 
@@ -111,6 +112,8 @@ void startRelay() {
   ws.beginSslWithCA(relayHost.c_str(), 443, path.c_str(), ROOT_CAS);
   ws.onEvent(onWs);
   ws.setReconnectInterval(5000);
+  // notice a silently dead connection (router restarted, cable pulled) and dial again
+  ws.enableHeartbeat(15000, 5000, 2);
 }
 
 // ---- linking from the PC (home network only)
@@ -157,6 +160,36 @@ void factoryReset() {
   ESP.restart();
 }
 
+// holding BOOT for 6 s forgets Wi-Fi and the link
+void checkReset() {
+  if (digitalRead(BOOT_PIN) != LOW) { bootDown = 0; return; }
+  if (!bootDown) bootDown = millis();
+  else if (millis() - bootDown > 6000) factoryReset();
+}
+
+// After a power cut the router takes minutes to come back: wait for the saved Wi-Fi before
+// offering the setup network, and never stay in setup for good (it restarts and tries again).
+void joinWiFi() {
+  WiFiManager wm;
+  bool saved = wm.getWiFiIsSaved();
+  if (saved) {
+    WiFi.begin();
+    unsigned long start = millis(), retry = start;
+    while (WiFi.status() != WL_CONNECTED && millis() - start < 120000UL) {
+      if (millis() - retry > 20000UL) { retry = millis(); WiFi.disconnect(); WiFi.begin(); }
+      checkReset();
+      led((millis() / 500) % 2);
+      delay(20);
+    }
+    if (WiFi.status() == WL_CONNECTED) return;
+  }
+  led(true);
+  wm.setConnectTimeout(20);
+  wm.setConfigPortalTimeout(saved ? 180 : 600);
+  wm.setTitle("PC Waker");
+  if (!wm.autoConnect("PC-Waker-Setup")) ESP.restart();
+}
+
 void setup() {
   pinMode(LED_PIN, OUTPUT);
   pinMode(BOOT_PIN, INPUT_PULLUP);
@@ -164,10 +197,8 @@ void setup() {
   loadConfig();
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  WiFiManager wm;
-  wm.setConfigPortalTimeout(600);
-  wm.setTitle("PC Waker");
-  if (!wm.autoConnect("PC-Waker-Setup")) ESP.restart();
+  joinWiFi();
+  WiFi.setAutoReconnect(true);
   led(false);
   udp.begin(DISCOVERY_PORT);
   http.on("/", HTTP_GET, handleInfo);
@@ -187,10 +218,17 @@ void loop() {
   if (!linked) { if (now - lastBlink > 1000) { lastBlink = now; led(!digitalRead(LED_PIN)); } }
   else if (!relayUp) { if (now - lastBlink > 250) { lastBlink = now; led(!digitalRead(LED_PIN)); } }
   else led(false);
-  if (WiFi.status() != WL_CONNECTED) { WiFi.reconnect(); delay(500); }
-  if (digitalRead(BOOT_PIN) == LOW) {
-    if (!bootDown) bootDown = now;
-    else if (now - bootDown > 6000) factoryReset();
-  } else bootDown = 0;
+  // lost Wi-Fi: keep asking for it; after 3 minutes start over from a clean boot
+  if (WiFi.status() != WL_CONNECTED) {
+    if (!wifiLost) wifiLost = lastRetry = now;
+    else if (now - wifiLost > 180000UL) ESP.restart();
+    else if (now - lastRetry > 15000UL) { lastRetry = now; WiFi.reconnect(); }
+  } else wifiLost = 0;
+  // on Wi-Fi but no relay for 5 minutes: same remedy
+  if (linked && !relayUp) {
+    if (!relayLost) relayLost = now;
+    else if (now - relayLost > 300000UL) ESP.restart();
+  } else relayLost = 0;
+  checkReset();
   delay(2);
 }
