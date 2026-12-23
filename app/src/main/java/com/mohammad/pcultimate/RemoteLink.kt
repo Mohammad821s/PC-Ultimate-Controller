@@ -25,6 +25,7 @@ import org.webrtc.SoftwareVideoEncoderFactory
 import org.webrtc.VideoFrame
 import org.webrtc.VideoSink
 import org.webrtc.VideoTrack
+import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 import java.nio.ByteBuffer
@@ -45,7 +46,11 @@ class RemoteLink(
     private val onClosed: (why: String, fatal: Boolean) -> Unit,
     /** screen mode: receive the PC screen as video; frames arrive here as bitmaps */
     private val onFrame: ((android.graphics.Bitmap) -> Unit)? = null,
+    /** microphone mode: only sends this phone's voice (needs the RECORD_AUDIO permission) */
+    private val mic: Boolean = false,
 ) {
+    private var voiceSource: AudioSource? = null
+    private var voice: AudioTrack? = null
     private val screen = onFrame != null
     private var converter: FrameConverter? = null
     private var remoteAudio: AudioTrack? = null
@@ -133,7 +138,13 @@ class RemoteLink(
                 }
             })
         }
-        if (screen) {
+        if (mic) {
+            val source = factory.createAudioSource(MediaConstraints()).also { voiceSource = it }
+            val track = factory.createAudioTrack("mic", source).also { voice = it }
+            peer.addTransceiver(
+                track, RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY)
+            )
+        } else if (screen) {
             peer.addTransceiver(
                 MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
                 RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY)
@@ -176,7 +187,7 @@ class RemoteLink(
         offerSent = true
         ws.send(
             JSONObject().put("t", "offer").put("sdp", local.description)
-                .put("mode", if (screen) "screen" else "control")
+                .put("mode", if (mic) "mic" else if (screen) "screen" else "control")
                 .put("token", Prefs.token(ctx)).put("device", Prefs.deviceName(ctx)).toString()
         )
     }
@@ -191,6 +202,7 @@ class RemoteLink(
                 when (j.optString("reason")) {
                     "not_paired" -> "Pair this phone with your PC at home first"
                     "busy" -> "Your PC is busy with other phones"
+                    "no_cable" -> "Install VB-CABLE on your PC first (vb-audio.com/Cable)"
                     "no_screen" -> "Update the PC app (run setup.bat) to share the screen"
                     else -> "Your PC didn't accept this phone"
                 }, true
@@ -228,7 +240,8 @@ class RemoteLink(
         main.post {
             converter?.stop()
             try { ctl?.dispose(); fast?.dispose(); p?.dispose() } catch (_: Exception) {}
-            ctl = null; fast = null
+            try { voice?.dispose(); voiceSource?.dispose() } catch (_: Exception) {}
+            ctl = null; fast = null; voice = null; voiceSource = null
         }
     }
 

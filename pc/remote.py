@@ -22,7 +22,7 @@ try:
 except Exception:  # pragma: no cover
     AVAILABLE = False
 
-MAX_PEERS = 3
+MAX_PEERS = 5  # one phone can use three: control, screen and microphone
 TURN_REFRESH_S = 5 * 3600
 
 
@@ -64,6 +64,8 @@ class RemoteAgent:
         self.on_status = on_status or (lambda s: None)
         # async () -> object with .track, .info() -> dict, async .command(dict) -> dict|None, .close()
         self.screen_factory = screen_factory
+        # async (name, on_replaced) -> object with .write(pcm), .close(), or None without a virtual cable
+        self.mic_factory = None
         self.ws = None
         # optional hooks set by the server: called when the relay connection opens / for other relay messages
         self.on_online = None
@@ -194,17 +196,44 @@ class RemoteAgent:
                 self.log(f"remote: screen unavailable {e!r}")
                 await self._send_relay({"t": "auth_fail", "reason": "no_screen", "to": sid})
                 return
+        mic = None
+        holder = {}
+        if m.get("mode") == "mic":
+            async def replaced():
+                if "pc" in holder:
+                    await self._drop(sid, holder["pc"], [], mic)
+            mic = await self.mic_factory(name, replaced) if self.mic_factory else None
+            if mic is None:
+                await self._send_relay({"t": "auth_fail", "reason": "no_cable", "to": sid})
+                return
+        media = screen if screen is not None else mic  # released when the connection ends
         servers = await self._ice_servers()
         config = RTCConfiguration(iceServers=[
             RTCIceServer(urls=s["urls"], username=s.get("username"), credential=s.get("credential"))
             for s in servers
         ])
         pc = RTCPeerConnection(configuration=config)
+        holder["pc"] = pc
         self.peers[sid] = pc
         clients = []
 
+        if mic is not None:
+            @pc.on("track")
+            def on_track(track):
+                if track.kind == "audio":
+                    asyncio.create_task(self._pump_mic(track, mic))
+
         @pc.on("datachannel")
         def on_channel(ch):
+            if mic is not None:
+                # nothing to control here, only tell the phone its voice is being played
+                def mic_open():
+                    ch.send(json.dumps({"t": "mic_ready"}))
+                if ch.readyState == "open":
+                    mic_open()
+                else:
+                    ch.on("open", mic_open)
+                return
             if screen is not None:
                 # the screen connection: touch / quality commands, no broadcasts
                 async def screen_open():
@@ -258,10 +287,10 @@ class RemoteAgent:
             st = pc.connectionState
             if st == "connected":
                 kind = await self._route(pc)
-                what = "screen" if screen is not None else "control"
+                what = "screen" if screen is not None else "microphone" if mic is not None else "control"
                 self.log(f"remote: {name} connected, {what} ({kind})")
             if st in ("failed", "closed", "disconnected"):
-                await self._drop(sid, pc, clients, screen)
+                await self._drop(sid, pc, clients, media)
 
         try:
             await pc.setRemoteDescription(RTCSessionDescription(sdp=m["sdp"], type="offer"))
@@ -273,13 +302,25 @@ class RemoteAgent:
             await self._send_relay({"t": "answer", "sdp": pc.localDescription.sdp, "to": sid})
         except Exception as e:
             self.log(f"remote: answer failed {e!r}")
-            await self._drop(sid, pc, clients, screen)
+            await self._drop(sid, pc, clients, media)
             return
         # give up if the phone never manages to connect
         await asyncio.sleep(45)
         if pc.connectionState not in ("connected", "closed"):
             self.log(f"remote: {name} could not connect")
-            await self._drop(sid, pc, clients, screen)
+            await self._drop(sid, pc, clients, media)
+
+    async def _pump_mic(self, track, mic):
+        """The phone's voice: decoded Opus frames -> 48 kHz mono PCM for the virtual cable."""
+        from av import AudioResampler
+        resampler = AudioResampler(format="s16", layout="mono", rate=48000)
+        try:
+            while True:
+                for f in resampler.resample(await track.recv()):
+                    mic.write(f.to_ndarray().tobytes())
+        except Exception as e:
+            if type(e).__name__ != "MediaStreamError":  # that one is the normal end
+                self.log(f"remote: microphone stopped {e!r}")
 
     async def _route(self, pc):
         """'direct' or 'relay' (TURN), for the log and the phone's status line."""
@@ -300,10 +341,10 @@ class RemoteAgent:
         except Exception as e:
             self.log(f"remote: command error {e!r}")
 
-    async def _drop(self, sid, pc, clients, screen=None):
-        if screen is not None:
+    async def _drop(self, sid, pc, clients, media=None):
+        if media is not None:
             try:
-                screen.close()
+                media.close()
             except Exception:
                 pass
         if self.peers.get(sid) is pc:

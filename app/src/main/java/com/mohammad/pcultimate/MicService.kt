@@ -36,25 +36,44 @@ object MicState {
 }
 
 /**
- * Sends the phone's microphone to the PC: 20 ms chunks of 48 kHz mono PCM over their own WebSocket.
+ * Sends the phone's microphone to the PC. At home: 20 ms chunks of 48 kHz mono PCM over their own WebSocket.
+ * From any other network: Opus over WebRTC, introduced by the relay like the rest of the remote control.
  * A foreground service, so it keeps working while another app is on screen.
  */
 class MicService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(10, TimeUnit.SECONDS)
+        .pingInterval(5, TimeUnit.SECONDS)
         .build()
+    // main thread only
     private var ws: WebSocket? = null
-    @Volatile private var recording = false
+    private var link: RemoteLink? = null
+    private var retries = 0
+    private var started = false
+    @Volatile private var recording: WebSocket? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        if (ws != null) return START_NOT_STICKY
+        if (started) return START_NOT_STICKY
+        started = true
         MicState.on = true
+        connect()
+        return START_NOT_STICKY
+    }
+
+    private fun canGoRemote() = Prefs.relay(this).isNotBlank() && Prefs.roomId(this).isNotBlank()
+
+    private fun connect() {
+        if (!MicState.on) return
+        if (Prefs.host(this).isBlank() || (PcClient.viaRemote && canGoRemote())) connectRemote() else connectHome()
+    }
+
+    private fun connectHome() {
         val req = Request.Builder().url("ws://${Prefs.host(this)}:${Prefs.port(this)}").build()
         ws = http.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -65,29 +84,65 @@ class MicService : Service() {
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                val j = try { JSONObject(text) } catch (e: Exception) { return }
-                when (j.optString("t")) {
-                    "mic_ready" -> record(webSocket)
+                when (type(text)) {
+                    "mic_ready" -> { main.post { retries = 0 }; record(webSocket) }
                     "mic_error" -> fail("Install VB-CABLE on your PC first (vb-audio.com/Cable)")
                     "auth_fail" -> fail("Your PC didn't accept this phone")
                     "pair_wait" -> say("Approve this phone on your PC")
+                    "hello" -> fail(OLD_PC)
                 }
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 webSocket.close(1000, null)
-                fail("Microphone disconnected")
+                if (recording === webSocket) recording = null
+                main.post { if (ws === webSocket) fail("The microphone was turned off on the PC") }
             }
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
-                fail("Can't reach your PC")
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (recording === webSocket) recording = null
+                main.post {
+                    if (ws !== webSocket || !MicState.on) return@post
+                    ws = null
+                    // not at home (or just left it): go through the internet
+                    if (canGoRemote()) connectRemote() else retry("Can't reach your PC")
+                }
+            }
         })
-        return START_NOT_STICKY
     }
+
+    private fun connectRemote() {
+        lateinit var l: RemoteLink
+        l = RemoteLink(this, Prefs.relay(this), Prefs.roomId(this),
+            onOpen = {},
+            onText = { text ->
+                when (type(text)) {
+                    "mic_ready" -> main.post { retries = 0 }
+                    "hello" -> fail(OLD_PC)
+                }
+            },
+            onClosed = closed@{ why, fatal ->
+                if (link !== l) return@closed
+                link = null
+                if (fatal) fail(why) else retry(why)
+            },
+            mic = true)
+        link = l
+        l.start()
+    }
+
+    /** The network changed or dropped: try again a few times before giving up. */
+    private fun retry(why: String) {
+        if (++retries > 5) { fail(why); return }
+        main.postDelayed({ if (ws == null && link == null) connect() }, 2000)
+    }
+
+    private fun type(text: String) = try { JSONObject(text).optString("t") } catch (e: Exception) { "" }
 
     @SuppressLint("MissingPermission")
     private fun record(socket: WebSocket) {
-        if (recording) return
-        recording = true
+        if (recording === socket) return
+        recording = socket
         Thread({
             var rec: AudioRecord? = null
             try {
@@ -98,7 +153,7 @@ class MicService : Service() {
                 )
                 rec.startRecording()
                 val buf = ByteArray(CHUNK)
-                while (recording) {
+                while (recording === socket) {
                     val n = rec.read(buf, 0, buf.size)
                     if (n < 0) { fail("Another app is using the microphone"); break }
                     // on a slow network, skip rather than let the delay grow
@@ -120,17 +175,20 @@ class MicService : Service() {
         main.post {
             if (MicState.on) {
                 MicState.on = false
-                say(text)
+                Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
                 stopSelf()
             }
         }
     }
 
     override fun onDestroy() {
-        recording = false
+        recording = null
         MicState.on = false
+        main.removeCallbacksAndMessages(null)
         ws?.close(1000, null)
         ws = null
+        link?.close()
+        link = null
         super.onDestroy()
     }
 
@@ -155,6 +213,7 @@ class MicService : Service() {
         private const val CHANNEL = "mic"
         private const val NOTIFICATION_ID = 7
         private const val ACTION_STOP = "stop"
+        private const val OLD_PC = "Update the PC app to use the microphone"
 
         fun allowed(c: Context) =
             c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -162,12 +221,8 @@ class MicService : Service() {
         fun toggle(c: Context) {
             val i = Intent(c, MicService::class.java)
             if (MicState.on) { c.stopService(i); return }
-            val why = when {
-                Prefs.host(c).isBlank() -> "Set up your PC first"
-                PcClient.viaRemote -> "The mic works on your home network only for now"
-                else -> null
-            }
-            if (why != null) Toast.makeText(c, why, Toast.LENGTH_LONG).show()
+            if (Prefs.host(c).isBlank() && Prefs.roomId(c).isBlank())
+                Toast.makeText(c, "Set up your PC first", Toast.LENGTH_LONG).show()
             else c.startForegroundService(i)
         }
     }

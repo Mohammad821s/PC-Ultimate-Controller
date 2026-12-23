@@ -1199,37 +1199,57 @@ async def key_watchdog():
             log(f"released keys held too long {old}")
 
 
-_mic = {"ws": None}
+_mic = {"session": None}
+
+
+class MicSession:
+    """The one phone whose voice is playing into the virtual cable; a newer phone takes over."""
+
+    def __init__(self, device, who, on_replaced):
+        self.sink = mic.MicSink(device, log)
+        self.write = self.sink.write
+        self.who = who
+        self.on_replaced = on_replaced
+        log(f"mic start {who} -> {device.name}")
+
+    def close(self):
+        if not self.sink.open:
+            return
+        self.sink.open = False  # its thread ends by itself
+        if _mic["session"] is self:
+            _mic["session"] = None
+        log(f"mic stop {self.who} ({self.sink.received} chunks)")
+
+
+async def open_mic(who, on_replaced):
+    """A MicSession, or None when the virtual cable isn't installed. on_replaced: async, called on takeover."""
+    device = await asyncio.get_running_loop().run_in_executor(None, mic.find_cable)
+    if device is None:
+        log(f"mic: no virtual cable ({who})")
+        return None
+    old = _mic["session"]
+    _mic["session"] = new = MicSession(device, who, on_replaced)
+    if old is not None:
+        old.close()
+        asyncio.ensure_future(old.on_replaced())
+    return new
 
 
 async def mic_session(ws, peer):
-    """The phone's microphone: binary PCM chunks played into the virtual cable."""
-    loop = asyncio.get_running_loop()
-    device = await loop.run_in_executor(None, mic.find_cable)
-    if device is None:
-        log(f"mic: no virtual cable ({peer})")
+    """The phone's microphone on the home network: binary PCM chunks over a WebSocket."""
+    session = await open_mic(peer, ws.close)
+    if session is None:
         await ws.send(json.dumps({"t": "mic_error", "reason": "no_cable"}))
         return
-    if _mic["ws"] is not None:  # a newer phone takes over
-        try:
-            await _mic["ws"].close()
-        except Exception:
-            pass
-    _mic["ws"] = ws
-    sink = mic.MicSink(device, log)
-    log(f"mic start {peer} -> {device.name}")
     try:
         await ws.send(json.dumps({"t": "mic_ready"}))
         async for raw in ws:
             if isinstance(raw, bytes):
-                sink.write(raw)
+                session.write(raw)
     except Exception:
         pass
     finally:
-        if _mic["ws"] is ws:
-            _mic["ws"] = None
-        await loop.run_in_executor(None, sink.close)
-        log(f"mic stop {peer}")
+        session.close()
 
 
 async def client_handler(ws, *_):
@@ -1381,6 +1401,7 @@ def start_remote():
         log=log,
         screen_factory=make_rtc_screen,
     )
+    remote_agent.mic_factory = open_mic
     remote_agent.on_online = waker_sync
     remote_agent.on_message = on_relay_message
     asyncio.create_task(remote_agent.run())

@@ -37,12 +37,14 @@ class MicSink:
         self.log = log
         self.q = queue.Queue(8)
         self.open = True
+        self.received = 0
         self.thread = threading.Thread(target=self._run, name="phone-mic", daemon=True)
         self.thread.start()
 
     def write(self, data):
         if not data or len(data) % 2 or len(data) > RATE * 2:
             return
+        self.received += 1
         while True:
             try:
                 self.q.put_nowait(data)
@@ -52,10 +54,6 @@ class MicSink:
                     self.q.get_nowait()
                 except queue.Empty:
                     pass
-
-    def close(self):
-        self.open = False
-        self.thread.join(timeout=1)
 
     def _run(self):
         try:
