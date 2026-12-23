@@ -1,9 +1,12 @@
 """Windows: puts text, files and a picture on the clipboard and reads them back with PowerShell."""
+import faulthandler
 import os
 import subprocess
 import tempfile
 
 import clip
+
+faulthandler.dump_traceback_later(90, exit=True)
 
 d = tempfile.mkdtemp()
 

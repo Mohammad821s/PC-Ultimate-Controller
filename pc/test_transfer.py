@@ -1,5 +1,6 @@
 """Sends files the way the phone does, over a WebSocket and over WebRTC, into a temporary folder.
 Checks names, resuming after a dropped connection, and that nothing can be written outside the folder."""
+import faulthandler
 import asyncio
 import hashlib
 import json
@@ -10,6 +11,8 @@ import time
 import websockets
 
 import transfer
+
+faulthandler.dump_traceback_later(90, exit=True)
 
 TMP = tempfile.mkdtemp()
 finished = []

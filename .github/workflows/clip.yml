@@ -1,0 +1,24 @@
+name: Clipboard check
+on:
+  push:
+    paths: ['pc/clip.py', 'pc/transfer.py', 'pc/test_clip.py', 'pc/test_transfer.py', '.github/workflows/clip.yml']
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q pillow websockets aiortc
+      - run: python -u test_clip.py
+      - if: always()
+        run: python -u test_transfer.py
