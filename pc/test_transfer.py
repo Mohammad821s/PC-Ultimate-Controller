@@ -148,7 +148,6 @@ async def outside():
     _, name = await p.send("f" * 32, "photo.jpg", data)
     print(f"outside: {len(data) / (time.time() - t) / 1e6:.1f} MB/s (both ends on this computer)")
     same(name, data)
-    await pc.close()
     task.cancel()
 
 
@@ -160,4 +159,5 @@ asyncio.run(home())
 asyncio.run(outside())
 left = [f for f in os.listdir(TMP) if f.endswith(transfer.PART)]
 assert not left, left
-print("transfer: ok")
+print("transfer: ok", flush=True)
+os._exit(0)  # on Windows, closing both ends of a WebRTC connection in one program can wait forever
