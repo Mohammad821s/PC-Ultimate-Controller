@@ -59,7 +59,7 @@ import org.json.JSONObject
 private const val REPO = "Mohammad821s/PC-Ultimate-Controller"
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onVoice: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -129,6 +129,22 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             WidgetsSection()
+
+            Section("Voice commands") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Language, spoken answers, your own phrases and the AI on your PC.", Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    TextButton(onClick = onVoice) { Text("Open") }
+                }
+            }
+
+            Section("Camera when you leave the app") {
+                var leave by remember { mutableStateOf(CamPrefs.leave(ctx)) }
+                Choices(listOf("ask" to "Ask", "off" to "Turn off", "keep" to "Keep on"), leave) { leave = it; CamPrefs.saveLeave(ctx, it) }
+                Text(when (leave) { "off" -> "The PC camera turns off as soon as you leave."; "keep" -> "The PC camera stays on until you turn it off."
+                    else -> "A notification asks, and the camera turns off after 30 seconds unless you choose Keep on." },
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
 
             Section("Hand and face gestures") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

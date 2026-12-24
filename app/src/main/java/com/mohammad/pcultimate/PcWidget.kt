@@ -181,6 +181,7 @@ object Widgets {
             "mute", "voldown", "volup", "fullscreen" -> media(key)
             "touchpad" -> service(c, id, PcService.ACTION_TOUCHPAD, null)
             "screen" -> activity(c, id, StreamActivity::class.java, "screen")
+            "voice" -> activity(c, id, VoiceActivity::class.java, "voice")
             "camera" -> activity(c, id, CameraActivity::class.java, "camera")
             "paste" -> activity(c, id, PasteActivity::class.java, "paste")
             "customize" -> activity(c, id, WidgetConfigActivity::class.java, "customize")

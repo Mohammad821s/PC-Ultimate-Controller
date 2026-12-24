@@ -93,6 +93,7 @@ fun HomeScreen(
         NowPlayingCard()
         ShortcutsRow(onAddShortcut, onEditShortcut)
         TouchpadPanel(Modifier.weight(1f))
+        VoiceButton()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { showKeyboard = true },

@@ -205,4 +205,47 @@ class ScreenShotsTest {
         rule.mainClock.advanceTimeBy(400)
         shot("s4_home_armed")
     }
+
+    private fun voicePc() {
+        PcState.canVoice = true
+        fun step(l: String) = org.json.JSONObject().put("do", "lang").put("label", l)
+        VoicePc.onPc(org.json.JSONObject("""{"ready":true,"ai":true,"game":"","why":"","need":10.5,"drives":[{"drive":"B:\\\\","free":18.6},{"drive":"D:\\\\","free":138.6}],"open":["chrome.exe","Discord.exe","blender.exe"],"heavy":["blender.exe"],"light":[]}"""))
+        VoicePc.phrases = listOf(VoicePhrase("1", listOf("وضع الفلم", "movie mode"), org.json.JSONArray(listOf(step("Open Netflix"), step("Full screen"), step("Volume 40%")))))
+    }
+
+    @Test fun voiceSheet() {
+        setUp(); voicePc()
+        val P = VoiceTalk.Phase.entries.associateBy { it.name }
+        VoiceTalk.pose(P["LISTENING"]!!, loud = 0.6f)
+        rule.setContent { AppTheme { VoiceSheet({}, {}) } }
+        rule.mainClock.advanceTimeBy(1000)
+        shot("v1_listening")
+        VoiceTalk.pose(P["ASKING"]!!, "طفي الحاسبة", "", listOf("Shut down")); shot("v2_asking")
+        VoiceTalk.pose(P["DONE"]!!, "اريد اشوف مراجعة ايفون على شاشة كاملة", "", listOf("Search YouTube: مراجعة ايفون", "Full screen"), ai = true); shot("v3_done")
+        VoiceTalk.pose(P["FAILED"]!!, "شلونك اليوم", because = "unknown"); shot("v4_unknown")
+        VoicePc.game = "Fortnite"; VoiceTalk.pose(P["FAILED"]!!, "الصوت ناصي سوي شي", because = "game"); shot("v5_game")
+        VoicePc.game = ""; VoiceTalk.pose(P["THINKING"]!!, "الصوت ناصي سوي شي")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h1700dp-night-xhdpi") fun voiceSettings() {
+        setUp(); voicePc()
+        rule.setContent { AppTheme { VoiceScreen {} } }
+        rule.waitForIdle(); PcState.connected = true
+        shot("v6_settings")
+        VoicePc.ready = false; shot("v7_setup")
+        VoicePc.setup = "Downloading the AI model"; VoicePc.setupDone = .62f; shot("v8_progress")
+        VoicePc.setup = null
+    }
+
+    @Test @Config(qualifiers = "w412dp-h1200dp-notnight-xhdpi") fun voicePhrase() {
+        setUp(); voicePc()
+        rule.setContent { AppTheme { PhraseEditor(VoicePc.phrases[0]) {} } }
+        shot("v9_phrase")
+    }
+
+    @Test fun homeWithVoice() {
+        setUp()
+        rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }
+        shot("v0_home")
+    }
 }

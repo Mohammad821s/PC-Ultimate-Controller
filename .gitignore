@@ -15,3 +15,7 @@ app/src/main/assets/*.task
 app/src/test/resources/hush.csv
 app/src/test/resources/face.csv
 .kotlin/
+pc/ollama.log
+pc/whisper.log
+pc/voice_dir.txt
+pc/voice_clips/

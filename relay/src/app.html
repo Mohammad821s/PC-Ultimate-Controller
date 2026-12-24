@@ -59,6 +59,26 @@ header p{margin:2px 0 0;color:var(--on-var);font-size:12.5px}
 .bigbtn{height:52px;border-radius:var(--r-md);background:var(--surface);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
 .bigbtn:active{transform:scale(.98)}
 
+.pair{display:flex;gap:10px}
+.pair .bigbtn{flex:1}
+.pair .talk{background:var(--accent-soft);color:var(--accent-text)}
+
+/* voice command */
+#voice{position:absolute;inset:0;z-index:12;display:flex;align-items:flex-end;background:rgb(0 0 0 / .45)}
+#voice .panel{width:100%;max-width:520px;margin:0 auto;background:var(--surface);border-radius:28px 28px 0 0;padding:20px 22px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:16px}
+#voice .top{display:flex;align-items:flex-start;gap:12px}
+#voice h2{margin:0;font:800 20px/1.25 var(--display)}
+#voice .top p{margin:3px 0 0;color:var(--on-var);font-size:13px}
+#voice .x{width:44px;height:44px;margin:-6px -8px 0 0;font-size:22px;color:var(--on-var)}
+#vText{font:700 21px/1.35 var(--display);margin:0;overflow-wrap:anywhere}
+#vSteps{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+#vBars{display:flex;gap:8px;height:64px;align-items:center;justify-content:center}
+#vBars i{width:8px;height:12%;border-radius:4px;background:var(--accent);transition:height .1s}
+#voice .acts{display:flex;gap:10px}
+#voice .acts button{flex:1;height:50px;border-radius:16px;background:var(--high);font-weight:600}
+#voice .acts .go{background:var(--accent);color:var(--accent-on)}
+#voice .acts .stop{background:#D93A3F;color:#fff}
+
 /* not connected yet */
 #gate{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:var(--bg);z-index:5}
 #gate[hidden]{display:none}
@@ -138,10 +158,16 @@ body.kb #sheet{transform:none}
     <button data-click="left">Left click</button>
     <button data-click="right">Right click</button>
   </div>
+  <div class="pair">
+  <button class="bigbtn talk" id="vOpen" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10.5v3M8 7v10M12 3.5v17M16 7.5v9M20 10.5v3"/></svg>
+    Speak
+  </button>
   <button class="bigbtn" id="kbOpen">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M6 13h.01M18 13h.01M9 15.5h6"/></svg>
     Keyboard
   </button>
+  </div>
 </div>
 
 <div id="gate">
@@ -150,6 +176,17 @@ body.kb #sheet{transform:none}
     <h2 id="gTitle">Connecting</h2>
     <p id="gText">Reaching your computer.</p>
     <div class="row"><button class="primary" id="gRetry" hidden>Try again</button></div>
+  </div>
+</div>
+
+<div id="voice" role="dialog" aria-label="Voice command" hidden>
+  <div class="panel">
+    <div class="top"><div style="flex:1" aria-live="polite"><h2 id="vTitle"></h2><p id="vNote"></p></div>
+      <button class="pill" id="vLang" aria-label="Language you speak"></button><button class="x" id="vClose" aria-label="Close">×</button></div>
+    <p id="vText" dir="auto"></p>
+    <ul id="vSteps"></ul>
+    <div id="vBars" aria-hidden="true"></div>
+    <div class="acts" id="vActs"></div>
   </div>
 </div>
 
@@ -289,6 +326,9 @@ function onMessage(m) {
   if (m.t === "hello") {
     $("pcName").textContent = m.name || "Your computer";
     if (m.os) { pcOs = m.os; renderShortcuts(); renderMods(); renderKeys(); }
+    $("vOpen").hidden = !m.voice;
+  } else if (m.t === "voice") {
+    Voice.onPc(m);
   } else if (m.t === "lang") {
     lang = m.name || ""; renderShortcuts(); renderKeys();
   }
@@ -601,6 +641,153 @@ if (window.visualViewport) {
   const lift = () => { const vv = window.visualViewport; $("sheet").style.bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px" };
   visualViewport.addEventListener("resize", lift); visualViewport.addEventListener("scroll", lift);
 }
+
+// ================================================================ voice commands
+// The sound goes to the computer, which writes it down and does it. Without its AI (or while a game
+// runs) the browser's own speech recognition listens, where there is one.
+const Voice = (() => {
+  const box = $("voice"), bars = $("vBars"), shape = [.35, .55, .75, .9, 1, .85, .7, .5, .3];
+  shape.forEach(() => bars.append(document.createElement("i")));
+  let id = "", phase = "", lang = store.get("puc_vlang") || (/^ar/.test(navigator.language) || /Baghdad|Riyadh|Kuwait|Dubai|Qatar|Amman|Beirut|Cairo/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? "ar" : "en");
+  let mic = null, kept = [], flowing = false, ended = false, decided = false, ear = null, timer = 0, heard = "";
+  const Ear = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function show(p, title, note, acts) {
+    phase = p; $("vTitle").textContent = title; $("vNote").textContent = note || ""; $("vText").textContent = heard;
+    bars.hidden = p !== "listen"; $("vLang").textContent = lang === "ar" ? "عربي" : "English";
+    $("vActs").replaceChildren(...(acts || []).map(([label, cls, fn]) => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.onclick = fn; return b; }));
+  }
+  const steps = l => $("vSteps").replaceChildren(...(l || []).map(t => { const li = document.createElement("li"); li.dir = "auto"; li.textContent = t; return li; }));
+  const again = ["Try again", "go", () => start()];
+  const fail = note => { quiet(); show("fail", "It didn't work", note, [again]); };
+  function say(text, then) {
+    const syn = window.speechSynthesis;
+    if (!syn || !text) { then && then(); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = /[\u0600-\u06ff]/.test(text) ? "ar-SA" : "en-US";
+    let told = false; const end = () => { if (!told) { told = true; then && then(); } };
+    u.onend = u.onerror = end; setTimeout(end, 6000);
+    syn.cancel(); syn.speak(u);
+  }
+  function quiet() {
+    clearTimeout(timer);
+    if (mic) { mic.node.disconnect(); mic.src.disconnect(); mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); mic = null; }
+    if (ear) { try { ear.abort() } catch (e) {} ear = null; }
+    kept = []; flowing = ended = false;
+  }
+  const b64 = buf => { const a = new Uint8Array(buf); let r = ""; for (let i = 0; i < a.length; i++) r += String.fromCharCode(a[i]); return btoa(r); };
+
+  // finished when it has been quiet for a moment after speech, measured against the room
+  function speechEnd() {
+    let room = -1, at = 0, run = 0, spoken = 0, still = 0;
+    return (rms, ms) => {
+      at += ms; if (room < 0) room = Math.min(250, Math.max(20, rms));
+      const k = Math.pow(rms < room ? .8 : .998, ms / 20); room = Math.max(20, room * k + rms * (1 - k));
+      if (rms > Math.max(room * 2.6, 260)) { run += ms; if (run >= 60) { spoken += ms; still = 0 } } else { run = 0; still += ms }
+      if (spoken >= 120 && still >= 1100) return "end";
+      if (at >= 15000) return spoken >= 120 ? "end" : "none";
+      return spoken < 120 && at >= 6000 ? "none" : "";
+    };
+  }
+
+  async function record(mine) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    if (id !== mine) { stream.getTracks().forEach(t => t.stop()); return; }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), step = ctx.sampleRate / 16000, over = speechEnd();
+    let pos = 0;
+    node.onaudioprocess = e => {
+      if (!mic || mic.node !== node) return;
+      const x = e.inputBuffer.getChannelData(0), out = [];
+      let sum = 0; for (const v of x) sum += v * v;
+      const rms = Math.sqrt(sum / x.length) * 32768;
+      for (; pos < x.length; pos += step) {   // average of the samples each new one covers
+        const a = Math.floor(pos), b = Math.max(a + 1, Math.min(x.length, Math.floor(pos + step)));
+        let s = 0; for (let i = a; i < b; i++) s += x[i];
+        out.push(Math.max(-32768, Math.min(32767, Math.round(s / (b - a) * 32767))));
+      }
+      pos -= x.length;
+      const s = b64(Int16Array.from(out).buffer);
+      if (flowing) send({ t: "voice_audio", id, s }); else kept.push(s);
+      const lv = Math.min(1, rms / 3500 * 1.5);
+      [...bars.children].forEach((b, i) => b.style.height = (12 + 88 * lv * shape[i]) + "%");
+      const o = over(rms, x.length / ctx.sampleRate * 1000);
+      if (o === "end") finish(); else if (o === "none") nothing();
+    };
+    src.connect(node); node.connect(ctx.destination);
+    mic = { stream, ctx, src, node };
+  }
+  function nothing() {
+    const asking = phase === "ask"; quiet();
+    if (!asking) { send({ t: "voice_cancel", id }); show("fail", "Nothing heard", "", [again]); }
+  }
+  function finish() {
+    if (ear) { ear.stop(); return; }
+    if (!flowing) { ended = true; return; }
+    const asking = phase === "ask"; quiet(); send({ t: "voice_end", id });
+    if (!asking) show("work", "One moment");
+    timer = setTimeout(() => fail("Your computer took too long to answer."), 60000);
+  }
+  function browserListens(game) {
+    quiet();
+    if (!Ear) { fail(game ? `Your computer doesn't listen while ${game} runs.` : "Set up the AI from the Android app, or type instead."); return; }
+    const mine = id; ear = new Ear(); ear.lang = lang === "ar" ? "ar-SA" : "en-US"; ear.interimResults = false;
+    let got = false;
+    ear.onresult = e => { got = true; if (id === mine) { send({ t: "voice_text", id, s: e.results[0][0].transcript }); if (phase !== "ask") show("work", "One moment"); } };
+    ear.onerror = e => { if (id === mine && e.error !== "aborted") { got = true; e.error === "no-speech" ? nothing() : fail("Speech recognition isn't allowed in this browser."); } };
+    ear.onend = () => { if (id === mine && ear && !got) nothing(); };
+    ear.start();
+  }
+  function listen() {
+    decided = false; kept = []; flowing = ended = false;
+    const mine = id;
+    if (phase !== "ask") show("listen", "Listening", "", [["Finished talking", "", finish]]);
+    record(mine).catch(() => { if (id === mine) fail("Allow the microphone for this page, then try again."); });
+    send({ t: "voice_start", id, lang, by: "auto" });
+  }
+  function start() {
+    quiet(); id = Math.random().toString(36).slice(2, 12); heard = ""; steps(); phase = "";
+    box.hidden = false;
+    // an iPhone only speaks later if it was allowed to during a tap
+    if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
+    listen();
+  }
+  function close() { if (phase !== "done" && phase !== "fail") send({ t: "voice_cancel", id }); id = ""; quiet(); box.hidden = true; }
+  $("vOpen").onclick = start; $("vClose").onclick = close;
+  box.addEventListener("click", e => { if (e.target === box) close(); });
+  $("vLang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("puc_vlang", lang); start(); };
+
+  return { onPc(m) {
+    if (!id || m.id !== id) return;
+    if (m.text) heard = m.text;
+    if (m.stage !== "listen") clearTimeout(timer);
+    if (m.stage === "listen") {
+      if (decided) return; decided = true;
+      if (m.by === "pc") { kept.forEach(s => send({ t: "voice_audio", id, s })); kept = []; flowing = true; if (ended) finish(); }
+      else browserListens(m.game);
+    }
+    else if (m.stage === "heard") show("work", "One moment");
+    else if (m.stage === "thinking") show("work", "Working it out", "The AI on your computer is reading it");
+    else if (m.stage === "ask") {
+      steps(m.steps);
+      const mine = id, answer = yes => { quiet(); show("work", "One moment"); send({ t: "voice_yes", id, yes }); };
+      show("ask", "Are you sure?", "Say yes or no, or tap.", [["No", "", () => answer(false)], ["Yes", "stop", () => answer(true)]]);
+      say(m.say, () => { if (id === mine && phase === "ask") listen(); });
+    }
+    else if (m.stage === "done") {
+      quiet(); steps(m.steps); show("done", m.steps.length ? "Done" : "Cancelled", "", [["Say another", "go", start]]); say(m.say);
+      const mine = id; setTimeout(() => { if (id === mine) close(); }, 3000);
+    }
+    else if (m.stage === "fail") {
+      if (phase === "ask" && m.why === "nothing") return;
+      quiet();
+      const T = { nothing: "Nothing heard", unknown: "Not understood", missing: "Not found on your computer", game: "The AI is resting" }[m.why] || "It didn't work";
+      show("fail", T, m.why === "game" ? "Simple commands still work while your game runs." : m.why === "unknown" ? "Try it in other words." : "", [again]);
+      say(m.say);
+    }
+  } };
+})();
 
 renderShortcuts(); renderMods(); renderKeys(); setMode(mode);
 connect();

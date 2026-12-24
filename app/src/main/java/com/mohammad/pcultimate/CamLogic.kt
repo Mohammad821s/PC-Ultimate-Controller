@@ -122,6 +122,10 @@ object CamPrefs {
     fun save(c: Context, s: CamSettings) = p(c).edit().putBoolean("front", s.front).putBoolean("mirror", s.mirror)
         .putBoolean("fill", s.fill).putBoolean("faceLines", s.faceLines).putBoolean("follow", s.follow).putInt("turn", s.turn).putString("home", s.home).putString("outside", s.outside).apply()
 
+    /** What happens to the camera when the app is left: "ask" (half a minute to say no), "off" or "keep". */
+    fun leave(c: Context): String = p(c).getString("leave", "ask") ?: "ask"
+    fun saveLeave(c: Context, v: String) = p(c).edit().putString("leave", v).apply()
+
     private fun month() = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
 
     /** Bytes sent through the internet relay this month. */

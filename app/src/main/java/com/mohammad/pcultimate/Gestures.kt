@@ -13,7 +13,7 @@ import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-/** What a gesture does on the PC. [type]: media, mouse, keys (names with +) or shortcut (its id). */
+/** What a gesture does. [type]: media, mouse, keys (names with +), shortcut (its id), all on the PC, or phone. */
 data class Command(val type: String, val value: String, val label: String) {
     companion object {
         val media = listOf("playpause" to "Play or pause", "mute" to "Mute or sound on", "volup" to "Volume up", "voldown" to "Volume down",
@@ -24,6 +24,8 @@ data class Command(val type: String, val value: String, val label: String) {
         val keys = listOf("esc" to "Escape", "enter" to "Enter", "space" to "Space", "alt+tab" to "Switch app", "meta+d" to "Show desktop",
             "ctrl+c" to "Copy", "ctrl+v" to "Paste", "ctrl+z" to "Undo", "ctrl+w" to "Close tab", "ctrl+t" to "New tab")
             .map { Command("keys", it.first, it.second) }
+
+        val phone = listOf(Command("phone", "voice", "Voice command"))
 
         private val names = mapOf("ctrl" to "Ctrl", "alt" to "Alt", "shift" to "Shift", "meta" to "Win", "esc" to "Esc", "pageup" to "Page up",
             "pagedown" to "Page down", "printscreen" to "PrtSc", "left" to "Left", "right" to "Right", "up" to "Up", "down" to "Down")
@@ -397,6 +399,7 @@ object CommandRunner {
             }
             "keys" -> PcClient.combo(c.value.split("+"))
             "shortcut" -> PcClient.shortcut(c.value)
+            "phone" -> PcClient.app?.let { VoiceTalk.open(it) }
         }
     }
 }

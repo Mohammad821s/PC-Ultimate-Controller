@@ -19,6 +19,7 @@ object WidgetActions {
         WidgetAction("touchpad", "Touchpad", R.drawable.ic_pad),
         WidgetAction("power", "Shut down", R.drawable.ic_power),
         WidgetAction("screen", "PC screen", R.drawable.ic_screen),
+        WidgetAction("voice", "Speak", R.drawable.ic_voice),
         WidgetAction("mic", "Mic", R.drawable.ic_mic),
         WidgetAction("camera", "Camera", R.drawable.ic_camera),
         WidgetAction("paste", "Paste to PC", R.drawable.ic_paste),

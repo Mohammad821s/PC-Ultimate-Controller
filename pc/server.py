@@ -96,6 +96,8 @@ import keys  # noqa: E402
 import power  # noqa: E402
 import clip  # noqa: E402
 import transfer  # noqa: E402
+import voice  # noqa: E402
+import voice_words  # noqa: E402
 
 IS_MAC = sys.platform == "darwin"
 if IS_MAC:
@@ -788,6 +790,8 @@ async def media_watcher():
 async def handle(msg):
     t = msg.get("t")
     loop = asyncio.get_running_loop()
+    if str(t).startswith("voice"):
+        return await voice_desk().handle(msg)
     if t == "clip":
         log(f"cmd clip {len(str(msg.get('s', '')))} characters")
     elif t not in ("move", "save_shortcut", "test_shortcut"):
@@ -1205,6 +1209,174 @@ async def _stream_body(ws, first, peer, loop):
         log(f"stream stop {peer}")
 
 
+# ---------------------------------------------------------------- voice commands
+
+_desk = None
+
+
+def voice_desk():
+    global _desk
+    if _desk is None:
+        _desk = voice.Desk(CONFIG, save_config, broadcast, voice_step, voice_names, log)
+    return _desk
+
+
+def voice_names():
+    """(shortcuts, programs, the names worth telling the speech recognition)."""
+    short = [{"id": s["id"], "name": s.get("name", "")} for s in SHORTCUTS.items]
+    return short, library.list_apps() + desktop_icons(), [s["name"] for s in short]
+
+
+def desktop_icons():
+    """Programs and games that only have an icon on the desktop: Windows' own list leaves those out."""
+    if IS_MAC or not _user32:
+        return []
+    out = []
+    home = os.path.expanduser("~")
+    for folder in (os.path.join(home, "Desktop"), os.path.join(home, "OneDrive", "Desktop"), os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "Desktop")):
+        try:
+            for f in os.listdir(folder):
+                name, kind = os.path.splitext(f)
+                if kind.lower() in (".lnk", ".url"):
+                    out.append({"name": name.replace(" - Shortcut", "").replace(" - Copy", "").strip(), "id": os.path.join(folder, f)})
+        except OSError:
+            pass
+    return out
+
+
+def _front_title():
+    if IS_MAC or not _user32:
+        return ""
+    h = _user32.GetForegroundWindow()
+    return window_title(h).lower() if h else ""
+
+
+def _voice_browser():
+    """New pages open in the browser and profile of the person's own website shortcuts."""
+    for s in SHORTCUTS.items:
+        if s.get("type") == "website" and s.get("browser"):
+            return {"browser": s["browser"], "profile": s.get("profile", "")}
+    return {}
+
+
+async def _wait_for_window(before):
+    """After opening something: until another window is in front, then a moment for it to draw."""
+    for _ in range(50):
+        await asyncio.sleep(0.12)
+        if _front_title() != before:
+            break
+    await asyncio.sleep(1.5)
+
+
+def _close_named(name):
+    """Asks one window to close, the way its X does, so a program can still offer to save."""
+    said = " ".join(voice_words.Words(name).plain)
+    said = voice_words.SPOKEN.get(said, said)
+    if said in _front_title() and said in voice_words.SITES:
+        KEYBOARD.combo(["ctrl", "w"])  # a site is a tab: the rest of the browser stays
+        return True
+    best = (0.0, None)
+    from voice_ai import windows
+    for title, path in windows():
+        exe = path.rsplit("\\", 1)[-1].rsplit(".", 1)[0]
+        if exe.lower() in ("explorer", "applicationframehost", "textinputhost", "pythonw", "python") and said not in title.lower():
+            continue
+        r = max(voice_words.closeness(said, exe), voice_words.closeness(said, title.rsplit(" - ", 1)[-1]))
+        if r > best[0]:
+            best = (r, title)
+    if best[0] < 0.75:
+        return False
+    hwnd = _user32.FindWindowW(None, best[1])
+    if hwnd:
+        _user32.PostMessageW(hwnd, 0x0010, 0, 0)
+    return bool(hwnd)
+
+
+async def voice_step(s, before):
+    """Does one step of a voice command. [before] is the step done just before it."""
+    loop = asyncio.get_running_loop()
+    d = s["do"]
+    after_page = bool(before) and before["do"] in ("open", "search")
+    if after_page:
+        await _wait_for_window(before.get("_title", ""))
+    elif before:
+        await asyncio.sleep(0.35)
+
+    async def run(**m):
+        return await handle(m)
+
+    if d in ("open", "search"):
+        s["_title"] = _front_title()
+        if d == "search":
+            import urllib.parse
+            await loop.run_in_executor(None, library.run, {"type": "website", "url": voice_words.SEARCH[s["in"]] + urllib.parse.quote(s["q"]), **_voice_browser()})
+            return
+        if s.get("id") and SHORTCUTS.get(s["id"]):
+            return await run(t="shortcut", id=s["id"])
+        short, apps, _ = await loop.run_in_executor(None, voice_names)
+        what = voice_words.find(s["name"], short, apps)
+        if what is None:
+            raise voice.NotFound(s["name"])
+        s["name"] = what[2]
+        if what[0] == "shortcut":
+            await run(t="shortcut", id=what[1])
+        elif what[0] == "app" and what[1].lower().endswith((".lnk", ".url")):
+            await loop.run_in_executor(None, os.startfile, what[1])
+        elif what[0] == "app":
+            await loop.run_in_executor(None, library.run, {"type": "app", "app_id": what[1], "name": what[2]})
+        else:
+            await loop.run_in_executor(None, library.run, {"type": "website", "url": what[1], **_voice_browser()})
+    elif d == "close":
+        if IS_MAC or not await loop.run_in_executor(None, _close_named, s["name"]):
+            raise voice.NotFound(s["name"])
+    elif d == "type":
+        await run(t="text", s=s["s"])
+    elif d == "keys":
+        await run(t="combo", k=s["k"])
+    elif d == "volume":
+        await run(t="volume", v=s["v"] / 100)
+    elif d == "volume_by":
+        if last_volume:
+            await run(t="volume", v=max(0.0, min(1.0, last_volume[0] + s["v"] / 100)))
+        else:
+            for _ in range(max(1, round(abs(s["v"]) / 2))):
+                press_key("volup" if s["v"] > 0 else "voldown")
+    elif d == "mute":
+        if not last_volume or bool(last_volume[1]) != s["on"]:
+            await run(t="media", a="mute")
+    elif d == "play":
+        if not last_media.get("has") or bool(last_media.get("playing")) != s["on"]:
+            await run(t="media", a="playpause")
+    elif d == "media":
+        if s["a"] == "fullscreen" and after_page and not IS_MAC:
+            await run(t="combo", k=["f11"])  # a page that just opened: the browser itself, there is no player yet
+        else:
+            await run(t="media", a=s["a"])
+    elif d == "skip":
+        tube = "youtube" in _front_title()  # its arrow keys are 5 seconds, J and L are 10
+        for _ in range(max(1, min(60, round(abs(s["s"]) / 10)))):
+            if tube:
+                await run(t="combo", k=["l" if s["s"] > 0 else "j"])
+            else:
+                await run(t="media", a="right" if s["s"] > 0 else "left")
+            await asyncio.sleep(0.06)
+    elif d == "scroll":
+        for _ in range(int(abs(s["n"]))):
+            mouse_scroll(1 if s["n"] > 0 else -1)
+            await asyncio.sleep(0.02)
+    elif d == "mouse":
+        for _ in range(2 if s["a"] == "double" else 1):
+            await run(t="click", b="left" if s["a"] == "double" else s["a"])
+    elif d == "lang":
+        await run(t="lang")
+    elif d == "power":
+        reply = await run(t="power", a=s["a"])
+        if reply:
+            await broadcast(reply)  # the phone shows its Cancel button
+            if not reply.get("ok"):
+                raise RuntimeError(reply.get("error"))
+
+
 def client_gone(ws):
     """A phone left: let go of any key it was holding so nothing stays stuck."""
     clients.discard(ws)
@@ -1522,7 +1694,7 @@ a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
              "os": "mac" if IS_MAC else "windows", "web": phone_link(),
-             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True}
+             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True, "voice": True}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
         hello["rid"] = remote_identity()["id"]

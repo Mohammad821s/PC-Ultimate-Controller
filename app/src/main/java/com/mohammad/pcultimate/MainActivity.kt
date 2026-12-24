@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 sealed class Screen {
     data object Home : Screen()
     data object Settings : Screen()
+    data object Voice : Screen()
     data class Editor(val shortcut: Shortcut?) : Screen()
 }
 
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
         setContent {
             AppTheme {
                 var screen by remember { mutableStateOf<Screen>(if (firstRun) Screen.Settings else Screen.Home) }
-                BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+                BackHandler(enabled = screen != Screen.Home) { screen = if (screen == Screen.Voice) Screen.Settings else Screen.Home }
                 AnimatedContent(
                     targetState = screen,
                     transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
@@ -63,7 +64,8 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
                             onConnect = { screen = Screen.Settings },
                             onScreen = { startActivity(Intent(this@MainActivity, StreamActivity::class.java)) },
                         )
-                        Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home })
+                        Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home }, onVoice = { screen = Screen.Voice })
+                        Screen.Voice -> VoiceScreen(onBack = { screen = Screen.Settings })
                         is Screen.Editor -> EditorScreen(s.shortcut, onDone = { screen = Screen.Home })
                     }
                 }

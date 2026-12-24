@@ -11,6 +11,8 @@ Control your Windows PC or Mac from your Android phone, over your home network.
   - **Keys**: a full PC keyboard; hold keys as long as you like, hold several at once (hold Alt and tap Tab)
   - Modifier keys work like sticky keys: hold one, tap it once for the next key, or tap twice to lock it (the light on the key shows which)
   - One-tap shortcuts that match the PC's system (Copy, Paste, Switch app, Screenshot...), plus your own: tap **+ Add**, long-press one of yours to remove it
+- Voice commands in Arabic (Iraqi too) and English: "افتح يوتيوب وبعدين كبّر الشاشة", "turn the volume up". Several in one sentence, your own phrases, and a question before anything that turns the PC off. Also in the web app on an iPhone.
+  - Optional AI on the PC itself for free sentences (Whisper and Qwen3 8B through Ollama; needs an NVIDIA card with 8 GB). Set it up from the phone: Settings, Voice commands. It starts only when needed and gives the whole card back as soon as a game runs.
 
 ## Download
 

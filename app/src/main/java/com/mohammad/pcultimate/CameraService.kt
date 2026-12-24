@@ -174,6 +174,10 @@ class CameraService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_KEEP) {
+            if (started) { keep = true; cameBack() } else stopSelf()
+            return START_NOT_STICKY
+        }
         if (Build.VERSION.SDK_INT >= 30) startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
         else startForeground(NOTIFICATION_ID, notification())
         if (started) return START_NOT_STICKY
@@ -795,6 +799,7 @@ class CameraService : Service() {
         CamState.hands = false; CamState.joints = null; CamState.face = false; CamState.points = null; CamState.view = null
         Widgets.refreshSoon(this)
         main.removeCallbacksAndMessages(null)
+        getSystemService(NotificationManager::class.java).cancel(ASK_ID)
         letGo()
         turning?.disable()
         manager.unregisterAvailabilityCallback(available)
@@ -815,6 +820,45 @@ class CameraService : Service() {
         }
         try { wake?.release(); wifi?.release() } catch (_: RuntimeException) {}
         super.onDestroy()
+    }
+
+    // ------------------------------------------------------------ left on by mistake
+
+    /** "Keep on" was chosen; asked again only after the camera has been off */
+    private var keep = false
+    private val forgotten = Runnable {
+        Toast.makeText(applicationContext, "PC camera turned off", Toast.LENGTH_SHORT).show()
+        stopSelf()
+    }
+
+    /** No screen of the app can be seen any more. */
+    fun leftApp() {
+        if (!CamState.on || keep) return
+        when (CamPrefs.leave(this)) {
+            "keep" -> return
+            "off" -> { stopSelf(); return }
+        }
+        main.removeCallbacks(forgotten)
+        main.postDelayed(forgotten, LEAVE_MS)
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(ASK_CHANNEL, "Camera left on", NotificationManager.IMPORTANCE_HIGH)
+            .apply { setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 60) })
+        fun does(action: String, code: Int) = PendingIntent.getService(this, code, Intent(this, CameraService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
+        nm.notify(ASK_ID, Notification.Builder(this, ASK_CHANNEL)
+            .setSmallIcon(R.drawable.ic_camera)
+            .setContentTitle("Your PC camera is still on")
+            .setContentText("It turns off by itself in 30 seconds")
+            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, CameraActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .setWhen(System.currentTimeMillis() + LEAVE_MS).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+            .setTimeoutAfter(LEAVE_MS)
+            .addAction(Notification.Action.Builder(null, "Turn off now", does(ACTION_STOP, 1)).build())
+            .addAction(Notification.Action.Builder(null, "Keep on", does(ACTION_KEEP, 2)).build())
+            .build())
+    }
+
+    fun cameBack() {
+        main.removeCallbacks(forgotten)
+        getSystemService(NotificationManager::class.java).cancel(ASK_ID)
     }
 
     private fun showNotification() {
@@ -847,6 +891,10 @@ class CameraService : Service() {
         private const val CHANNEL = "camera_on"
         private const val NOTIFICATION_ID = 11
         private const val ACTION_STOP = "stop"
+        private const val ACTION_KEEP = "keep"
+        private const val ASK_CHANNEL = "camera_left"
+        private const val ASK_ID = 12
+        private const val LEAVE_MS = 30_000L
         private const val CONNECTING = "Connecting to your PC"
         private const val RECONNECTING = "Reconnecting to your PC"
         private const val OLD_PC = "Update the PC app to use the camera"

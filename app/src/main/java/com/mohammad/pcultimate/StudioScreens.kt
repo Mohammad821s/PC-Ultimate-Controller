@@ -458,6 +458,7 @@ private fun DoesPanel(now: Command?, onPick: (Command) -> Unit) {
             list.forEach { c -> Pick(c.label, now?.type == c.type && now.value == c.value) { onPick(c) } }
         }
     }
+    group("Speaking", Command.phone)
     group("Playing", Command.media)
     if (PcState.shortcuts.isNotEmpty()) group("Your shortcuts", PcState.shortcuts.map { Command("shortcut", it.id, it.name) })
     group("Mouse", Command.mouse)

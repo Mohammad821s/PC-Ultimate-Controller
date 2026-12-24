@@ -124,6 +124,8 @@ object PcState {
     var canPower by mutableStateOf(false)
     /** the PC app is new enough to take text and files from the phone */
     var canFiles by mutableStateOf(false)
+    /** the PC app is new enough for voice commands */
+    var canVoice by mutableStateOf(false)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList())
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
     var browsers by mutableStateOf<List<BrowserEntry>>(emptyList())
@@ -184,6 +186,8 @@ object PcClient {
     private var appCtx: Context? = null
     private var lastThumbKey = ""
     private var lastThumb: Bitmap? = null
+
+    internal val app get() = appCtx
 
     fun init(c: Context) {
         if (appCtx != null) return
@@ -318,8 +322,9 @@ object PcClient {
                 val os = j.optString("os", "windows").ifBlank { "windows" }
                 val power = j.optBoolean("power")
                 val files = j.optBoolean("files")
+                val voice = j.optBoolean("voice")
                 appCtx?.let { Prefs.savePcName(it, name) }
-                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power; PcState.canFiles = files }
+                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power; PcState.canFiles = files; PcState.canVoice = voice }
                 val isRemote = j.optBoolean("remote")
                 if (!isRemote) {
                     val relay = j.optString("relay"); val rid = j.optString("rid")
@@ -329,6 +334,7 @@ object PcClient {
                 setStatus(true, if (isRemote) "Connected from outside" else "Connected")
                 while (true) { val s = pending.poll() ?: break; reply(s) }
                 send(JSONObject().put("t", "list_shortcuts"))
+                if (voice) send(JSONObject().put("t", "voice_state"))
             }
             "pair_wait" -> setStatus(false, "Approve this phone on your PC")
             "auth_fail" -> {
@@ -363,6 +369,9 @@ object PcClient {
                         android.widget.Toast.LENGTH_LONG).show()
                 } }
             }
+            "voice" -> main.post { VoiceTalk.onPc(j) }
+            "voice_state" -> main.post { VoicePc.onPc(j) }
+            "voice_read" -> main.post { VoicePc.read = j }
             "power" -> main.post { PcPower.onPcMessage(j) }
             "waker_state", "waker_link" -> appCtx?.let { PcWaker.onPcMessage(it, j) }
             "volume" -> {
