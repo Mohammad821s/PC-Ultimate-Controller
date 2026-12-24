@@ -14,3 +14,4 @@ pc/server.out
 app/src/main/assets/*.task
 app/src/test/resources/hush.csv
 app/src/test/resources/face.csv
+.kotlin/

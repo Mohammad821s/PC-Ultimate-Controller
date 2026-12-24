@@ -223,17 +223,14 @@ internal fun CameraScreen(
             Tool(R.drawable.ic_light, "Light", CamState.light, m, enabled = CamState.hasLight) { onLight(!CamState.light) }
         }
 
-        var guide by remember { mutableStateOf(false) }
-        if (guide) GestureGuide { guide = false }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Track(R.drawable.ic_hand, "Hands", CamState.hands, Modifier.weight(1f)) { onHands(!CamState.hands) }
             Track(R.drawable.ic_face, "Face", CamState.face, Modifier.weight(1f)) { onFace(!CamState.face) }
         }
         if (CamState.hands || CamState.face) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (CamState.hands) {
-                Chip("Commands", CamState.commands) { CamState.commands = !CamState.commands }
-                Chip("Gestures", null) { guide = true }
-            }
+            Chip("Commands", CamState.commands) { CamState.commands = !CamState.commands }
+            val c = LocalContext.current
+            Chip("Gestures", null) { c.startActivity(Intent(c, StudioActivity::class.java)) }
             if (CamState.face) {
                 Chip("Face lines", s.faceLines) { onChange(s.copy(faceLines = !s.faceLines)) }
                 Chip("Follow me", s.follow) { onChange(s.copy(follow = !s.follow)) }
@@ -270,38 +267,6 @@ internal fun CameraScreen(
             colors = ButtonDefaults.buttonColors(containerColor = MicRed, contentColor = Color.White)
         ) { Text(if (CamState.on) "Turn off camera" else "Turn on camera") }
     }
-}
-
-private val gestureList = listOf(
-    "Move the pointer" to "Index finger up, the others closed. Move your hand.",
-    "Click" to "Touch thumb and index finger together. Twice for a double click.",
-    "Drag" to "Keep them together and move your hand.",
-    "Right click" to "Touch thumb and middle finger together.",
-    "Scroll" to "Index and middle finger up. Move them up or down.",
-    "Play or pause" to "Open palm, still for a moment.",
-    "Forward or back" to "Fist with the thumb out, pointing right or left. Keep it for more.",
-    "Full screen" to "Make a fist for a moment, then open it.",
-    "Volume" to "Fist with the thumb up or down, as long as you hold it.",
-    "Mute or sound on" to "Index finger on your lips for a moment, like \"shh\".",
-)
-
-@Composable
-internal fun GestureGuide(onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        title = { Text("Gestures") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                gestureList.forEach { (name, how) ->
-                    Column {
-                        Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                        Text(how, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-    )
 }
 
 /** The lines on the fingers and the dots on the joints. */

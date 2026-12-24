@@ -162,6 +162,8 @@ class CameraService : Service() {
 
     // tracker thread only
     private var gestures = HandCommands()
+    private var own: OwnGestures? = null
+    private val expression = FaceReader()
     private var framing: Framing? = null
     private var lastPoints: FloatArray? = null
     private var pointsAt = 0L
@@ -178,6 +180,7 @@ class CameraService : Service() {
         started = true
         instance = this
         AppSettings.load(this)
+        GestureStore.load(this)
         val s = CamPrefs.load(this)
         val away = PcClient.viaRemote || Prefs.host(this).isBlank()
         CamState.apply {
@@ -357,12 +360,24 @@ class CameraService : Service() {
         track()
     }
 
+    /** The gesture editor looks through this camera while it is on; commands wait meanwhile. [face]: or a hand. */
+    fun study(face: Boolean, to: ((Seen) -> Unit)?) {
+        study = to; studyFace = face
+        if (to != null) letGo()
+        track()
+    }
+    @Volatile private var study: ((Seen) -> Unit)? = null
+    private var studyFace = false
+    @Volatile private var showFace = false
+    val isFront get() = front
+
     private fun track() {
-        val hands = CamState.hands; val face = CamState.face
+        val hands = CamState.hands || (study != null && !studyFace); val face = CamState.face || (study != null && studyFace)
+        showFace = CamState.face
         cam.post {
             if (stopped) return@post
             val was = tracker
-            if (!face && view != null) { view = null; look() }
+            if (!showFace && view != null) { view = null; look() }
             if (hands || face) {
                 val t = was ?: Tracker(this, { face -> main.post { trackingFailed(face) } }, ::onSeen).also { tracker = it }
                 t.hands = hands; t.face = face
@@ -377,7 +392,7 @@ class CameraService : Service() {
 
     /** [face]: only the face or only the hands don't work; null: neither. */
     private fun trackingFailed(face: Boolean?) {
-        if (!CamState.hands && !CamState.face) return
+        if (!CamState.hands && !CamState.face && study == null) return
         val what = when (face) { true -> "Face tracking doesn't"; false -> "Hand tracking doesn't"; null -> "Tracking doesn't" }
         Toast.makeText(applicationContext, "$what work on this phone", Toast.LENGTH_LONG).show()
         if (face != true) hands(false)
@@ -386,17 +401,23 @@ class CameraService : Service() {
 
     /** From the tracker's thread, for every picture that was looked at. */
     private fun onSeen(s: Seen) {
+        study?.let { it(s); return }
         val withHands = tracker?.hands == true
         val hand = s.hand
+        val mine = if (CamState.commands && GestureStore.list.isNotEmpty()) {
+            val o = own ?: OwnGestures(Models.get(this).rig).also { own = it }
+            o.next(s.at, GestureStore.list, hand?.read?.takeIf { withHands }, s.face?.takeIf { showFace }?.let { expression.next(s.at, it.shapes, it.head) })
+        } else emptyList()
         val what = if (!withHands) emptyList() else gestures.next(s.at, hand?.joints, s.aspect, hand?.gesture.orEmpty(), hand?.score ?: 0f,
-            mirror = front, world = hand?.world, mouth = s.face?.mouth)
+            mirror = front, world = hand?.world, mouth = s.face?.mouth, wait = CamState.commands && own?.busy == true)
+            .filter { BuiltIn.of(it) !in GestureStore.off }
         tracker?.mouth = withHands && gestures.fingerUp && CamState.commands
 
         val shown = CamLogic.rotation(sensor, front, 0, 0)
         fun toPreview(p: FloatArray, turned: Int = s.turned) = HandLogic.toPreview(p, turned, shown, front)
         val joints = hand?.let { toPreview(it.joints) }
         val lines = settings.faceLines; val follow = settings.follow
-        val withFace = tracker?.face == true
+        val withFace = showFace
         var box: FloatArray? = null
         if (withFace && follow) {
             // the PC turns the picture further when asked to by hand
@@ -416,6 +437,7 @@ class CameraService : Service() {
         val points = lastPoints.takeIf { withFace && lines }
         main.post {
             if (CamState.face) { CamState.points = points; CamState.view = box }
+            if (CamState.commands && study == null) mine.forEach { g -> g.command?.let { run(it) } }
             if (!CamState.hands || !withHands) return@post
             CamState.joints = joints
             if (CamState.commands) what.forEach { obey(it) } else letGo()
@@ -424,7 +446,7 @@ class CameraService : Service() {
 
     /** Camera thread: tells the PC which part to show, when it changed enough to be seen. */
     private fun show(v: View) {
-        if (tracker?.face != true || !settings.follow) return
+        if (!showFace || !settings.follow) return
         val old = view
         val now = SystemClock.uptimeMillis()
         if (old != null && Math.abs(v.x - old.x) + Math.abs(v.y - old.y) + Math.abs(v.w - old.w) < 0.0008f) return
@@ -486,6 +508,13 @@ class CameraService : Service() {
             HandAction.Mute -> { PcClient.media("mute"); say(when (PcState.muted) { true -> "Sound on"; false -> "Muted"; null -> "Mute" }) }
             HandAction.Release -> {}
         }
+    }
+
+    /** One of the person's own gestures. */
+    private fun run(c: Command) {
+        if (!PcClient.connected && !BtHid.active) { PcClient.connect(); return }
+        CommandRunner.run(c)
+        say(if (c.type == "media" && c.value == "mute") when (PcState.muted) { true -> "Sound on"; false -> "Muted"; null -> "Mute" } else c.label)
     }
 
     private fun say(what: String) { CamState.command = what; CamState.commandCount++ }
@@ -579,7 +608,7 @@ class CameraService : Service() {
         image.use {
             val now = SystemClock.uptimeMillis()
             // nobody sees the lines: fewer pictures are enough
-            if (preview == null && now - lookedAt < 60) return@use
+            if (preview == null && study == null && now - lookedAt < 60) return@use
             lookedAt = now
             tracker?.look(it, CamLogic.rotation(sensor, front, held, 0), now)
         }

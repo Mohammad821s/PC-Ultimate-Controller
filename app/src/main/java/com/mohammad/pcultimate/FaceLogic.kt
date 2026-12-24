@@ -6,7 +6,8 @@ import kotlin.math.exp
 import kotlin.math.hypot
 
 /** One face: 478 points as x, y from 0 to 1 in the upright picture. [aspect]: picture width / height. */
-class FaceSeen(val points: FloatArray, val aspect: Float) {
+class FaceSeen(val points: FloatArray, val aspect: Float, /** what the model says about the expression, 0 to 1 */ val shapes: Map<String, Float> = emptyMap(),
+               /** yaw, pitch and roll in degrees */ val head: FloatArray? = null) {
     private fun x(i: Int) = points[i * 2]
     private fun y(i: Int) = points[i * 2 + 1]
     /** forehead to chin, in picture heights */

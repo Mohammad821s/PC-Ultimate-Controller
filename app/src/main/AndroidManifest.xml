@@ -88,6 +88,14 @@
 
         <!-- "PC Ultimate Controller" in the share menu of every app -->
         <activity
+            android:name=".StudioActivity"
+            android:exported="false"
+            android:label="Gestures"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|uiMode|density" />
+
+        <activity
             android:name=".SendActivity"
             android:exported="true"
             android:label="Send to PC"

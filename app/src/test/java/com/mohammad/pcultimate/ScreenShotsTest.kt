@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.graphics.nativeCanvas
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,10 +101,93 @@ class ScreenShotsTest {
         CamState.live = false; CamState.on = false; CamState.outside = false; CamState.month = 0
     }
 
-    @Test fun gestures() {
+    // ---- the gesture studio. There is no graphics chip here: the scenes are written out, and pictures of them
+    // made with the app's own shaders (tools/stage.py) are used when they are there.
+
+    private fun picture(s: Scene, w: Int, h: Int): Bitmap? {
+        val dir = File("build/stage").apply { mkdirs() }
+        val name = Integer.toHexString(s.hashCode() * 31 + w * 7 + h) + if (s.hand != null) "h" else "f"
+        File(dir, "$name.png").takeIf { it.exists() }?.let { return android.graphics.BitmapFactory.decodeFile(it.path) }
+        val m = Models(HandMesh.read(File("src/main/assets/hand3d.bin").readBytes()), FaceMesh.read(File("src/main/assets/face3d.bin").readBytes()))
+        val mesh = if (s.hand != null) m.hand.also { it.set(m.rig.pose(s.hand!!), FloatArray(5) { i -> s.lit.getOrElse(i) { 0f } }) } else m.face.also { it.set(s.face, FloatArray(9) { i -> s.lit.getOrElse(i) { 0f } }) }
+        val e = Eye(s, w / h.toFloat())
+        val b = java.nio.ByteBuffer.allocate(4 * (7 + 16 + 9 + mesh.points * 9) + mesh.squares.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.putInt(w).putInt(h).putInt(mesh.points).putInt(mesh.squares.size / 4).putInt(s.line).putInt(s.glow).putInt(s.back)
+        e.matrix().forEach { b.putFloat(it) }; e.normals().forEach { b.putFloat(it) }
+        mesh.at.forEach { b.putFloat(it) }; mesh.normal.forEach { b.putFloat(it) }; mesh.glow.forEach { b.putFloat(it) }
+        for (i in 0 until mesh.points) { b.putFloat(mesh.material(i)); b.putFloat(mesh.iris(i)) }
+        mesh.squares.forEach { b.putShort(it) }
+        File(dir, "$name.bin").writeBytes(b.array())
+        return null
+    }
+
+    private fun studio(content: @androidx.compose.runtime.Composable () -> Unit) {
         setUp()
-        rule.setContent { AppTheme { GestureGuide {} } }
+        Models.get(rule.activity)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalFakeThumbs provides true, LocalStage provides { s, m ->
+                androidx.compose.foundation.Canvas(m) {
+                    picture(s, size.width.toInt(), size.height.toInt())?.let { drawContext.canvas.nativeCanvas.drawBitmap(it, 0f, 0f, null) }
+                }
+            }) { AppTheme { content() } }
+        }
+    }
+
+    private val rock = Gesture("a", "Next episode", HandPose(HandShape.of("01001")), command = Command.media.first { it.value == "next" })
+    private val wink = Gesture("b", "Play or pause", face = mapOf("eyeL" to 0.9f), command = Command.media[0])
+
+    @Test fun gestureList() {
+        GestureStore.put(rule.activity, rock); GestureStore.put(rule.activity, wink)
+        GestureStore.put(rule.activity, Gesture("c", "Close tab", face = mapOf("browL" to 0.9f, "browR" to 0.9f), command = Command.keys[8], on = false))
+        studio { GestureList({}, {}) }
         rule.onNodeWithText("Right click").assertExists()
+        shot("s14_gestures")
+        listOf("a", "b", "c").forEach { GestureStore.remove(rule.activity, it) }
+    }
+
+    @Test fun handEditor() {
+        studio { GestureEditor(rock, { it() }) {} }
+        shot("s15_hand")
+        rule.onAllNodes(androidx.compose.ui.test.hasText("Little"))[0].performClick()
+        rule.onNodeWithText("Any position").performClick()
+        rule.onNodeWithText("Any position is fine").assertExists()
+    }
+
+    @Test fun leavingAsksFirst() {
+        var left = false
+        studio { GestureEditor(rock, { it() }) { left = true } }
+        rule.onNodeWithText("Closed").performClick()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Leave without saving?").assertExists()
+        rule.onNodeWithText("Leave").performClick()
+        rule.runOnIdle { org.junit.Assert.assertTrue(left) }
+    }
+
+    @Test fun handEditorNew() {
+        studio { GestureEditor(Gesture("", "", HandPose(HandShape.OPEN)), { it() }) {} }
+        rule.onNodeWithText("Make the gesture first").assertExists()
+        rule.onNodeWithText("Closed").performClick()
+        rule.mainClock.advanceTimeBy(1000)
+        shot("s16_hand_new")
+        rule.onNodeWithText("Choose what it does").performClick()
+        shot("s17_does")
+        rule.onNodeWithText("Mute or sound on").performClick()
+        rule.onNodeWithText("Feel").performClick()
+        shot("s18_feel")
+        rule.onNodeWithText("Save gesture").performClick()
+        rule.runOnIdle { org.junit.Assert.assertEquals(listOf("Mute or sound on"), GestureStore.list.map { it.name }); GestureStore.remove(rule.activity, GestureStore.list[0].id) }
+    }
+
+    @Test fun faceEditor() {
+        studio { GestureEditor(wink, { it() }) {} }
+        shot("s19_face")
+        rule.onNodeWithText("Brows").performClick()
+        shot("s20_brows")
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h720dp-notnight-xhdpi") fun faceEditorSmallLight() {
+        studio { GestureEditor(Gesture("d", "Volume up", face = mapOf("browL" to 0.8f, "browR" to 0.8f, "open" to 0.6f), command = Command.media[2]), { it() }) {} }
+        shot("s21_face_small_light")
     }
 
     /** His phone: a larger display size, 384 dp wide. */

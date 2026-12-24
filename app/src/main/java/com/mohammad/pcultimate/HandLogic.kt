@@ -174,8 +174,9 @@ class HandCommands {
      * For each picture. [j]: joints, null when there is no hand. [aspect]: picture width / height.
      * [gesture]: what the model calls it. [mirror]: right in the picture is left for the person (front camera).
      * [world]: the joints in space (x, y, z…), when known. [mouth]: when a face was found.
+     * [wait]: the hand is making one of the person's own gestures, which come first.
      */
-    fun next(now: Long, j: FloatArray?, aspect: Float, gesture: String, score: Float, mirror: Boolean = false, world: FloatArray? = null, mouth: Mouth? = null): List<HandAction> {
+    fun next(now: Long, j: FloatArray?, aspect: Float, gesture: String, score: Float, mirror: Boolean = false, world: FloatArray? = null, mouth: Mouth? = null, wait: Boolean = false): List<HandAction> {
         val out = ArrayList<HandAction>(2)
         // the hand can hide the face; the mouth is still about where it was
         if (mouth != null) { lips = mouth; lipsAt = now } else if (now - lipsAt > 1000) lips = null
@@ -200,8 +201,8 @@ class HandCommands {
         fingerUp = straight && abs(atan2((j[16] - j[10]) * aspect, j[11] - j[17])) < 0.9f
         val onLips = straight && !pressed && lips?.hushed(j, aspect, hand.length) == true
         if (now - hushAt > 700) hushUsed = false
-        if (onLips) hushAt = now
-        val p = if (onLips && (pose == Pose.HUSH || hypot(knuckles.dx, knuckles.dy) / dt < 1.2f)) Pose.HUSH
+        if (onLips && !wait) hushAt = now
+        val p = if (wait) Pose.NONE else if (onLips && (pose == Pose.HUSH || hypot(knuckles.dx, knuckles.dy) / dt < 1.2f)) Pose.HUSH
             else see(now, hand, gesture, score, mirror, fast)
         change(now, p, true, out)
         // only while the pose is really there in this picture

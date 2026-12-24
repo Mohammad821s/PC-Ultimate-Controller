@@ -18,7 +18,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
 
 /** One hand: 21 joints as x, y from 0 to 1 in the upright picture, and as x, y, z in space. */
-class HandSeen(val joints: FloatArray, val world: FloatArray?, val aspect: Float, val gesture: String, val score: Float)
+class HandSeen(val joints: FloatArray, val world: FloatArray?, val aspect: Float, val gesture: String, val score: Float, val left: Boolean = false) {
+    /** where its joints stand, whichever hand it is */
+    val read by lazy { world?.let { HandRig.read(it, left) } }
+}
 
 /** What one picture showed. [turned]: degrees the picture was turned to stand upright. */
 class Seen(val at: Long, val hand: HandSeen?, val face: FaceSeen?, val turned: Int, val aspect: Float)
@@ -80,6 +83,8 @@ class Tracker(private val c: Context, private val onFail: (face: Boolean) -> Uni
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath("face_landmarker.task").build())
                 .setRunningMode(RunningMode.VIDEO)
                 .setNumFaces(1)
+                .setOutputFaceBlendshapes(true)
+                .setOutputFacialTransformationMatrixes(true)
                 .build())
         } catch (e: Throwable) {
             android.util.Log.e("Tracker", "no faces", e)
@@ -134,7 +139,8 @@ class Tracker(private val c: Context, private val onFail: (face: Boolean) -> Uni
             r.worldLandmarks().firstOrNull()?.takeIf { it.size == 21 }?.let { w ->
                 FloatArray(63) { val p = w[it / 3]; when (it % 3) { 0 -> p.x(); 1 -> p.y(); else -> p.z() } }
             },
-            b.width / b.height.toFloat(), top?.categoryName().orEmpty(), top?.score() ?: 0f)
+            b.width / b.height.toFloat(), top?.categoryName().orEmpty(), top?.score() ?: 0f,
+            r.handedness().firstOrNull()?.firstOrNull()?.categoryName() == "Left")
     }
 
     /**
@@ -152,12 +158,15 @@ class Tracker(private val c: Context, private val onFail: (face: Boolean) -> Uni
         val tw = (a.w * scale).toInt(); val th = (a.h * scale).toInt()
         val t = closeUp?.takeIf { it.width == tw && it.height == th } ?: Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888).also { closeUp = it }
         Canvas(t).drawBitmap(b, Rect(a.x, a.y, a.x + a.w, a.y + a.h), Rect(0, 0, tw, th), smooth)
-        val l = g.detectForVideo(BitmapImageBuilder(t).build(), last).faceLandmarks().firstOrNull()
+        val r = g.detectForVideo(BitmapImageBuilder(t).build(), last)
+        val l = r.faceLandmarks().firstOrNull()
         if (l == null || l.size < 468) { missed++; return null }
         val points = FloatArray(l.size * 2) { val p = l[it / 2]; if (it % 2 == 0) (a.x + p.x() * a.w) / w else (a.y + p.y() * a.h) / h }
         missed = 0
         part = FaceLogic.follow(a, points, w, h)
-        return FaceSeen(points, w / h.toFloat())
+        return FaceSeen(points, w / h.toFloat(),
+            r.faceBlendshapes().orElse(null)?.firstOrNull()?.associate { it.categoryName() to it.score() }.orEmpty(),
+            r.facialTransformationMatrixes().orElse(null)?.firstOrNull()?.let { FaceReader.head(it) })
     }
 
     fun close() {

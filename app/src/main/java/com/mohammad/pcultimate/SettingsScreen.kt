@@ -32,6 +32,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,6 +129,14 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             WidgetsSection()
+
+            Section("Hand and face gestures") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Make your own with a virtual hand and face, and choose what each one does.", Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    TextButton(onClick = { ctx.startActivity(Intent(ctx, StudioActivity::class.java)) }) { Text("Open") }
+                }
+            }
 
             TouchpadLookSection()
 
