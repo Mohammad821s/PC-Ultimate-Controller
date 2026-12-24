@@ -37,6 +37,19 @@ object MicState {
 }
 
 /**
+ * Android gives the microphone to one recording at a time: while a voice command listens, the feed to
+ * the PC lets go of it, then carries on by itself. Main thread sets it.
+ */
+object PhoneMic {
+    @Volatile var borrowed = false
+        private set
+    internal var onChange: (() -> Unit)? = null
+    fun borrow() = set(true)
+    fun giveBack() = set(false)
+    private fun set(v: Boolean) { if (borrowed == v) return; borrowed = v; onChange?.invoke() }
+}
+
+/**
  * Sends the phone's microphone to the PC. At home: 20 ms chunks of 48 kHz mono PCM over their own WebSocket.
  * From any other network: Opus over WebRTC, introduced by the relay like the rest of the remote control.
  * A foreground service, so it keeps working while another app is on screen.
@@ -64,6 +77,7 @@ class MicService : Service() {
         if (started) return START_NOT_STICKY
         started = true
         MicState.on = true
+        PhoneMic.onChange = { link?.setRecording(!PhoneMic.borrowed) }
         Widgets.refreshSoon(this)
         connect()
         return START_NOT_STICKY
@@ -125,7 +139,7 @@ class MicService : Service() {
             onOpen = {},
             onText = { text ->
                 when (type(text)) {
-                    "mic_ready" -> connected()
+                    "mic_ready" -> { connected(); if (PhoneMic.borrowed) link?.setRecording(false) }
                     "hello" -> fail(OLD_PC)
                 }
             },
@@ -171,7 +185,16 @@ class MicService : Service() {
                 )
                 rec.startRecording()
                 val buf = ByteArray(CHUNK)
+                val silence = ByteArray(CHUNK)
+                var lent = false
                 while (recording === socket) {
+                    if (PhoneMic.borrowed) {
+                        if (!lent) { rec.stop(); lent = true }
+                        if (socket.queueSize() < CHUNK * 10) socket.send(silence.toByteString())
+                        Thread.sleep(20)
+                        continue
+                    }
+                    if (lent) { rec.startRecording(); lent = false }
                     val n = rec.read(buf, 0, buf.size)
                     if (n < 0) { fail("Another app is using the microphone"); break }
                     // on a slow network, skip rather than let the delay grow
@@ -202,6 +225,7 @@ class MicService : Service() {
     override fun onDestroy() {
         recording = null
         MicState.on = false
+        PhoneMic.onChange = null
         Widgets.refreshSoon(this)
         main.removeCallbacksAndMessages(null)
         ws?.close(1000, null)

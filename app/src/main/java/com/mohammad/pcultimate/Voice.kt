@@ -296,6 +296,7 @@ object VoiceTalk {
         val phoneFirst = VoicePrefs.by == "phone" || (VoicePc.known && (!VoicePc.ready || !VoicePc.ai || VoicePc.game.isNotEmpty()))
         byPhone = phoneFirst
         if (!asking) phase = Phase.LISTENING
+        PhoneMic.borrow()
         // recording starts at once, so the first word isn't lost while the PC answers
         if (!phoneFirst) record()
         send("voice_start") { put("lang", VoicePrefs.lang).put("by", VoicePrefs.by) }
@@ -428,6 +429,7 @@ object VoiceTalk {
 
     private fun end() {
         level = 0f
+        PhoneMic.giveBack()
         if (!flowing) { recording = ENDED; return } // the PC hasn't said yet that it listens
         recording = null; flowing = false
         if (phase != Phase.ASKING) phase = Phase.WORKING
@@ -443,7 +445,7 @@ object VoiceTalk {
         why = "nothing"; answer = if (VoicePrefs.lang == "en") "I didn't hear anything" else "ما سمعت شي"; phase = Phase.FAILED
     }
 
-    private fun stopRecording() { recording = null; flowing = false; kept.clear(); level = 0f }
+    private fun stopRecording() { recording = null; flowing = false; kept.clear(); level = 0f; PhoneMic.giveBack() }
 
     private fun stopEars() {
         stopRecording()
@@ -456,6 +458,7 @@ object VoiceTalk {
     private fun phoneListens() {
         val c = ctx ?: return
         byPhone = true
+        PhoneMic.borrow()
         if (!SpeechRecognizer.isRecognitionAvailable(c)) { fail("This phone has no speech recognition. Set up the AI on your PC, or install the Google app"); return }
         val mine = id
         recognizer = SpeechRecognizer.createSpeechRecognizer(c).apply {
@@ -473,6 +476,7 @@ object VoiceTalk {
                 override fun onEvent(type: Int, p: Bundle?) {}
                 override fun onResults(r: Bundle?) {
                     if (!live()) return
+                    PhoneMic.giveBack()
                     val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     if (t.isBlank()) { silent(); return }
                     if (phase != Phase.ASKING) { heard = t; phase = Phase.WORKING }
@@ -480,6 +484,7 @@ object VoiceTalk {
                 }
                 override fun onError(e: Int) {
                     if (!live()) return
+                    PhoneMic.giveBack()
                     when (e) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> silent()
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> fail("Speech recognition on this phone needs the internet")

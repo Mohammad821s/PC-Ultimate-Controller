@@ -67,6 +67,8 @@ class RemoteLink(
     }
     private val main = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(0, TimeUnit.MILLISECONDS).build()
+    /** Lets go of the phone's microphone, or takes it again (microphone mode). Main thread. */
+    fun setRecording(on: Boolean) { try { pc?.setAudioRecording(on) } catch (_: Exception) {} }
     private var signal: WebSocket? = null
     private var pc: PeerConnection? = null
     private var ctl: DataChannel? = null
