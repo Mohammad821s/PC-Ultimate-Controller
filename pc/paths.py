@@ -36,6 +36,9 @@ def migrate_legacy():
         if os.path.isfile(cfg):
             try:
                 shutil.copy2(cfg, os.path.join(DATA, "config.json"))
+                for name in ("tls_key.pem", "tls_cert.pem"):  # phones know this PC by its certificate
+                    if os.path.isfile(os.path.join(old, name)):
+                        shutil.copy2(os.path.join(old, name), os.path.join(DATA, name))
                 if os.path.isdir(os.path.join(old, "icons")):
                     shutil.copytree(os.path.join(old, "icons"), os.path.join(DATA, "icons"), dirs_exist_ok=True)
                 return old

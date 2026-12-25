@@ -91,15 +91,7 @@ class MicService : Service() {
     }
 
     private fun connectHome() {
-        val req = Request.Builder().url("ws://${Prefs.host(this)}:${Prefs.port(this)}").build()
-        ws = http.newWebSocket(req, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                val auth = JSONObject().put("t", "auth").put("token", Prefs.token(this@MicService))
-                    .put("device", Prefs.deviceName(this@MicService)).put("mode", "mic")
-                Prefs.pin(this@MicService).takeIf { it.isNotBlank() }?.let { auth.put("pin", it) }
-                webSocket.send(auth.toString())
-            }
-
+        ws = HomeLink.open(this, http, "mic", listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 when (type(text)) {
                     "mic_ready" -> { connected(); record(webSocket) }

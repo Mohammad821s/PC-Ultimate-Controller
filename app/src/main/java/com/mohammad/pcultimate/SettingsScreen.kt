@@ -318,18 +318,25 @@ private fun ConnectionSection() {
                 scope.launch {
                     val r = withContext(Dispatchers.IO) { PcClient.discover() }
                     if (r == null) note = "No PC found. Check the PC app is running and allowed through the firewall."
+                    else if (r.second == 0) note = "Found ${r.third}, but its PC app is too old for the encrypted connection. Update it, then try again."
                     else {
                         host = r.first; port = r.second.toString()
                         Prefs.save(ctx, host, r.second)
                         PcClient.reconnect()
-                        note = "Found ${r.third}. Choose Yes in the box that appears on your PC."
+                        note = "Found ${r.third}. If this phone is new, compare the code with the one on your PC."
                     }
                 }
             },
             modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = cs.surfaceContainerHigh, contentColor = cs.onSurface)
         ) { Text("Find my PC") }
-        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        if (note.isNotEmpty() && !PcState.otherPc) Text(note, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        if (PcState.otherPc) {
+            Text("The PC at this address isn't the one this phone was paired with. That is normal after reinstalling the PC app or getting a new PC. " +
+                "If you did neither, don't pair: something else on this network may be answering.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Button(onClick = { note = ""; PcClient.pairAgain() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = cs.surfaceContainerHigh, contentColor = cs.onSurface)) { Text("Pair with this PC") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(host, { host = it }, label = { Text("PC address") }, singleLine = true,
                 shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(2f))
@@ -339,9 +346,9 @@ private fun ConnectionSection() {
         }
         Button(
             onClick = {
-                Prefs.save(ctx, host.trim(), port.toIntOrNull() ?: 8765)
+                Prefs.save(ctx, host.trim(), port.toIntOrNull() ?: Prefs.SECURE_PORT)
                 PcClient.reconnect()
-                note = "Connecting… If this phone is new, choose Yes on your PC."
+                note = "Connecting… If this phone is new, compare the code with the one on your PC."
             },
             modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)
         ) { Text("Connect") }

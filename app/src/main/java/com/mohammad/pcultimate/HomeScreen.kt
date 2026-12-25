@@ -423,3 +423,22 @@ private fun WakeCard() {
         }
     }
 }
+
+/** While pairing: the same six digits have to be on the PC, or somebody else is in between. */
+@Composable
+fun PairDialog(q: PairQuestion) {
+    val cs = MaterialTheme.colorScheme
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Is this the code on your PC?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(q.code, style = MaterialTheme.typography.displaySmall, color = cs.primary)
+                Text(if (q.said) "Now choose Yes on your PC." else "A box on your PC shows a code too. If both are the same, choose Yes there and here.",
+                    style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            }
+        },
+        confirmButton = { if (!q.said) androidx.compose.material3.TextButton(onClick = { q.answer(true) }) { Text("Yes, the same") } },
+        dismissButton = { if (!q.said) androidx.compose.material3.TextButton(onClick = { q.answer(false) }) { Text("No") } }
+    )
+}

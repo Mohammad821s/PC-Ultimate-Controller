@@ -222,15 +222,7 @@ class CameraService : Service() {
     }
 
     private fun connectHome() {
-        val req = Request.Builder().url("ws://${Prefs.host(this)}:${Prefs.port(this)}").build()
-        ws = http.newWebSocket(req, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                val auth = JSONObject().put("t", "auth").put("token", Prefs.token(this@CameraService))
-                    .put("device", Prefs.deviceName(this@CameraService)).put("mode", "cam")
-                Prefs.pin(this@CameraService).takeIf { it.isNotBlank() }?.let { auth.put("pin", it) }
-                webSocket.send(auth.toString())
-            }
-
+        ws = HomeLink.open(this, http, "cam", listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) = onPc(text, false) {
                 object : Pipe {
                     override val max = 2_000_000

@@ -321,12 +321,7 @@ class SendService : Service() {
 
     private inner class HomePipe : Pipe(256 * 1024, 8L * 1024 * 1024) {
         private val c = this@SendService
-        private val ws = http.newWebSocket(Request.Builder().url("ws://${Prefs.host(c)}:${Prefs.port(c)}").build(), object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                val auth = JSONObject().put("t", "auth").put("token", Prefs.token(c)).put("device", Prefs.deviceName(c)).put("mode", "files")
-                Prefs.pin(c).takeIf { it.isNotBlank() }?.let { auth.put("pin", it) }
-                webSocket.send(auth.toString())
-            }
+        private val ws = HomeLink.open(c, http, "files", listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) = received(text)
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); lost() }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost()

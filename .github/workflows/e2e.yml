@@ -29,7 +29,7 @@ jobs:
       - name: Sunshine
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          sudo apt-get update -q; sudo apt-get install -yq xvfb x11-apps pulseaudio python3-websockets > /dev/null
+          sudo apt-get update -q; sudo apt-get install -yq xvfb x11-apps pulseaudio python3-websockets python3-cryptography > /dev/null
           gh release view v2026.914.233613 -R LizardByte/Sunshine --json assets --jq '.assets[].name' | tee out/assets.txt
           D=$(grep -iE '24\.04.*(amd64|x86_64).*\.deb$|ubuntu.*24.*\.deb$' out/assets.txt | grep -viE 'arm64|dbg|debug' | head -1)
           gh release download v2026.914.233613 -R LizardByte/Sunshine -p "$D" -O /tmp/s.deb

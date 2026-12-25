@@ -8,7 +8,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed; adb shell 
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 cat > /tmp/pc.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map><string name="host">10.0.2.2</string><int name="port" value="8765" /></map>
+<map><string name="host">10.0.2.2</string><string name="token">0123456789abcdef0123456789abcdef</string></map>
 X
 cat > /tmp/play.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>

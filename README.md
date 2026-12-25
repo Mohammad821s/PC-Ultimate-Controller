@@ -79,3 +79,10 @@ GNU GPL v3 (`LICENSE`). The player in `stream/` is Moonlight for Android by Came
 
 - Add the signing key as the repository secret `KEYSTORE_B64` (base64 of a PKCS12 keystore, alias `pcultimate`, password `pcultimate`) so every build can update the installed app. Without it each build uses a temporary key and needs a reinstall.
 - Phone and PC must be on the same network.
+
+## How the home connection is protected
+
+- Everything between the phone and the PC is encrypted (TLS, and AES-GCM for the pointer). The PC makes its own certificate on the first run, and the phone accepts only that one.
+- A new phone and the PC both show a six digit code. Choose Yes only when they are the same.
+- Phones with an app from before this still connect without encryption. Once all your phones are up to date, close that door: set `"allow_unencrypted": false` in `config.json` and restart the PC app.
+- The log on the PC holds the kind and length of what happened, never what you typed, said or opened.

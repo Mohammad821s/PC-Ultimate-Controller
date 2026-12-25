@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
                         is Screen.Editor -> EditorScreen(s.shortcut, onDone = { screen = Screen.Home })
                     }
                 }
-                if (Updater.available != null && !Updater.dismissed) {
+                HomeLink.question?.let { PairDialog(it) }
+                if (Updater.available != null && !Updater.dismissed && HomeLink.question == null) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { if (Updater.progress == null) Updater.dismissed = true },
                         title = { androidx.compose.material3.Text("Update available") },

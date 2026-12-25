@@ -26,6 +26,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out
+          python3 -m pip install -q --break-system-packages websockets cryptography   # HomeLinkTest talks to the PC's real code
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee out/build.txt
           gradle :app:testDebugUnitTest --no-daemon 2>&1 | tee out/tests.txt
       - name: Results

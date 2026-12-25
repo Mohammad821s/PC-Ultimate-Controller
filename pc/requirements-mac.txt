@@ -1,3 +1,4 @@
+cryptography
 websockets
 pyobjc-framework-Quartz
 pyobjc-framework-Cocoa

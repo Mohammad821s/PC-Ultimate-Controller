@@ -8,7 +8,7 @@ if errorlevel 1 (
 )
 cd /d "%~dp0"
 echo Installing PC Ultimate Controller...
-python -m pip install --upgrade websockets
+python -m pip install --upgrade websockets cryptography
 if errorlevel 1 (
   echo.
   echo Python was not found. Install Python from python.org and tick "Add python.exe to PATH".

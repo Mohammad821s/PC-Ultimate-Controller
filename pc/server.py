@@ -6,6 +6,7 @@ what is currently playing (title, app, cover) for the phone's media controls.
 """
 import asyncio
 import base64
+import contextlib
 import hashlib
 import ctypes
 import json
@@ -25,7 +26,8 @@ import cam
 import mic
 
 VERSION = "dev"  # replaced with the build number by the release workflow
-PORT = 8765
+PORT = 8765         # not encrypted, for versions of the app before the encrypted connection
+SECURE_PORT = 8768
 DISCOVERY_PORT = 8766
 INPUT_PORT = 8767  # fast UDP channel for pointer movement
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,6 +73,7 @@ def what(msg):
 
 DEFAULT_CONFIG = {
     "pin": "",
+    "allow_unencrypted": True,  # false: only the encrypted connection, phones with an older app stay out
     "devices": [],
     "chrome_profile": "Song",
     "shortcuts": {
@@ -119,6 +122,7 @@ import waker  # noqa: E402
 import keys  # noqa: E402
 import pins  # noqa: E402
 import power  # noqa: E402
+import secure  # noqa: E402
 import clip  # noqa: E402
 import transfer  # noqa: E402
 import stream  # noqa: E402
@@ -954,9 +958,9 @@ def known_device(th):
     return next((d for d in CONFIG.get("devices", []) if d.get("token") == th), None)
 
 
-def add_device(th, name):
+def add_device(th, name, lan=""):
     devices = [d for d in CONFIG.get("devices", []) if d.get("token") != th]
-    devices.append({"token": th, "name": name[:60], "added": time.strftime("%Y-%m-%d %H:%M")})
+    devices.append({"token": th, "name": name[:60], "added": time.strftime("%Y-%m-%d %H:%M"), **({"lan": lan} if lan else {})})
     CONFIG["devices"] = devices
     save_config()
     schedule_waker_sync()
@@ -1029,14 +1033,15 @@ async def waker_unlink():
     return {"t": "waker_link", "ok": True, "removed": True}
 
 
-def ask_approval(name, ip):
+def ask_approval(name, ip, code=""):
     """Blocking Yes/No box on the PC; closes itself after PAIR_TIMEOUT_S (counts as No)."""
+    only = f"The phone must show this code too:   {code}\n\nChoose Yes only if both are the same." if code else ""
     if IS_MAC:
         return macos.ask_yes_no(f'"{name}" wants to control this Mac.\n\nPhone address: {ip}\n\n'
-                                "Allow it only if this is your phone.",
+                                + (only or "Allow it only if this is your phone."),
                                 "PC Ultimate Controller - new phone", PAIR_TIMEOUT_S)
     text = (f'"{name}" wants to control this PC.\n\nPhone address: {ip}\n\n'
-            "Allow it? Choose Yes only if this is your phone.")
+            + (only or "Allow it? Choose Yes only if this is your phone."))
     flags = MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND | MB_SYSTEMMODAL
     try:
         fn = ctypes.windll.user32.MessageBoxTimeoutW
@@ -1076,8 +1081,9 @@ async def authorize(ws, first, peer):
     return (not reason), reason
 
 
-async def request_pairing(th, name, peer, on_wait):
-    """Asks on the PC whether a new phone may control it. Returns "" when allowed, else the reason."""
+async def request_pairing(th, name, peer, on_wait, code=""):
+    """Asks on the PC whether a new phone may control it. Returns "" when allowed, else the reason.
+    With a [code] the phone is added later, when it hands over its keys."""
     for k in [k for k, f in pair_pending.items() if f.done() and k != th]:
         pair_pending.pop(k, None)
     fut = pair_pending.get(th)
@@ -1085,7 +1091,7 @@ async def request_pairing(th, name, peer, on_wait):
         if pair_pending:
             return "busy"
         loop = asyncio.get_running_loop()
-        fut = loop.run_in_executor(None, ask_approval, name, peer)
+        fut = loop.run_in_executor(None, ask_approval, name, peer, code)
         pair_pending[th] = fut
         log(f"pairing request from {name} {peer}")
     try:
@@ -1096,7 +1102,7 @@ async def request_pairing(th, name, peer, on_wait):
             pair_pending.pop(th, None)
     if not approved:
         return "denied"
-    if not known_device(th):
+    if not code and not known_device(th):
         add_device(th, name)
         log(f"paired {name} {peer}")
     return ""
@@ -1626,13 +1632,50 @@ async def files_session(ws, peer):
         await r.close()
 
 
-async def client_handler(ws, *_):
+pointer_keys = secure.PointerKeys()
+fingerprint = ""
+
+
+async def greet(ws, first, peer):
+    """The start of an encrypted connection. Returns (ok, reason) like authorize()."""
+    name = str(first.get("device") or "Phone").strip() or "Phone"
+
+    async def nothing():
+        pass
+
+    def remember(phone, lan):
+        phone["lan"] = lan
+        save_config()
+
+    def add(token, lan):
+        add_device(token, name, lan)
+        log(f"paired {name[:60]} {peer}")
+
+    try:
+        reason = await asyncio.wait_for(secure.greet(
+            ws, first, fingerprint,
+            lambda kid: next((d for d in CONFIG.get("devices", []) if d.get("token") and secure.key_id(d["token"]) == kid), None),
+            lambda code: request_pairing("code " + code, name, peer, nothing, code), add, remember), PAIR_TIMEOUT_S * 2 + 20)
+    except websockets.exceptions.ConnectionClosed:
+        return False, "left"
+    except (asyncio.TimeoutError, ValueError, TypeError, AttributeError):
+        return False, "bad_request"
+    return not reason, reason
+
+
+async def secure_handler(ws, *_):
+    await client_handler(ws, encrypted=True)
+
+
+async def client_handler(ws, *_, encrypted=False):
     peer = getattr(ws, "remote_address", ("?",))[0]
     try:
         first = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
     except Exception:
         return
-    ok, reason = await authorize(ws, first, peer)
+    if not isinstance(first, dict):
+        return
+    ok, reason = await (greet if encrypted else authorize)(ws, first, peer)
     if not ok:
         print("Refused", peer, reason)
         log(f"refused {peer}: {reason}")
@@ -1656,11 +1699,17 @@ async def client_handler(ws, *_):
         return
     print("Phone connected:", peer)
     log(f"phone connected {peer}")
-    clients.add(ws)
-    authed_ips[peer] = authed_ips.get(peer, 0) + 1
-    for m in hello_messages(remote_access=False):
-        await ws.send(json.dumps(m, ensure_ascii=False))
+    pointer = None
+    hello = hello_messages(remote_access=False)
+    if encrypted:
+        pointer, key = pointer_keys.new()
+        hello[0].update(udp_id=pointer, udp_key=key)
+    else:
+        authed_ips[peer] = authed_ips.get(peer, 0) + 1
     try:
+        for m in hello:
+            await ws.send(json.dumps(m, ensure_ascii=False))
+        clients.add(ws)
         async for raw in ws:
             try:
                 reply = await handle(json.loads(raw))
@@ -1672,9 +1721,12 @@ async def client_handler(ws, *_):
         pass
     finally:
         client_gone(ws)
-        authed_ips[peer] = authed_ips.get(peer, 1) - 1
-        if authed_ips[peer] <= 0:
-            authed_ips.pop(peer, None)
+        if encrypted:
+            pointer_keys.drop(pointer)
+        else:
+            authed_ips[peer] = authed_ips.get(peer, 1) - 1
+            if authed_ips[peer] <= 0:
+                authed_ips.pop(peer, None)
         print("Phone disconnected:", peer)
 
 
@@ -1931,13 +1983,17 @@ def set_cursor(x, y):
 
 class FastInput(asyncio.DatagramProtocol):
     """Pointer movement and scrolling over UDP: no head-of-line blocking, lowest latency.
-    Packets: b"m,dx,dy" or b"s,steps". Accepted only from phones with an open, PIN-checked connection."""
+    The text is "m,dx,dy" or "s,steps", encrypted with the connection's own key (secure.py). Plain text is accepted
+    only from phones that have an older, unencrypted connection open."""
 
     def datagram_received(self, data, addr):
-        if addr[0] not in authed_ips:
-            return
+        text = pointer_keys.read(data)
+        if text is None:
+            if addr[0] not in authed_ips:
+                return
+            text = data.decode("ascii", "replace")
         try:
-            fast_input(data.decode("ascii"))
+            fast_input(text)
         except Exception:
             pass
 
@@ -1956,7 +2012,7 @@ class Discovery(asyncio.DatagramProtocol):
 
     def datagram_received(self, data, addr):
         if data.strip() == b"PUC?":
-            reply = json.dumps({"name": socket.gethostname(), "port": PORT}).encode()
+            reply = json.dumps({"name": socket.gethostname(), "port": PORT, "tls": SECURE_PORT if fingerprint else 0}).encode()
             self.transport.sendto(reply, addr)
 
 
@@ -2016,6 +2072,29 @@ def mac_app_setup():
         log(f"accessibility check failed: {e!r}")
 
 
+@contextlib.asynccontextmanager
+async def home_connections():
+    """The encrypted port, and the old one as long as the settings allow it."""
+    global fingerprint
+    servers = []
+    try:
+        if secure.AVAILABLE:
+            try:
+                ctx, fingerprint = secure.identity(paths.DATA)
+                servers.append(await websockets.serve(secure_handler, "0.0.0.0", SECURE_PORT, ssl=ctx, compression=None, max_size=2 ** 22))
+            except Exception as e:
+                fingerprint = ""
+                log(f"encrypted connection off: {e!r}")
+        else:
+            log("encrypted connection off: the cryptography package is missing (run setup)")
+        if CONFIG.get("allow_unencrypted", True):
+            servers.append(await websockets.serve(client_handler, "0.0.0.0", PORT, compression=None, max_size=2 ** 22))
+        yield
+    finally:
+        for s in servers:
+            s.close()
+
+
 async def main():
     replace_old_instance()
     wipe_old_log(CONFIG, save_config)
@@ -2038,7 +2117,7 @@ async def main():
         await loop.create_datagram_endpoint(FastInput, local_addr=("0.0.0.0", INPUT_PORT))
     except OSError as e:
         print("Fast input disabled:", e)
-    async with websockets.serve(client_handler, "0.0.0.0", PORT, compression=None, max_size=2 ** 22):
+    async with home_connections():
         ip = local_ip()
         print(f"PC Ultimate Controller running on {ip}:{PORT}")   # not the PIN: on a Mac this goes to a file
         if not IS_MAC:

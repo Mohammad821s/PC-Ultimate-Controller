@@ -1,0 +1,23 @@
+name: PC app tests
+on:
+  push:
+    paths: ['pc/**', '.github/workflows/pc.yml']
+  workflow_dispatch:
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest, ubuntu-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run: { shell: bash, working-directory: pc }
+    env: { PYTHONUTF8: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q websockets cryptography ${{ runner.os == 'macOS' && 'pyobjc-framework-Quartz pyobjc-framework-Cocoa' || '' }}
+      - run: python -u test_log.py
+      - run: python -u test_pins.py
+      - run: python -u test_secure.py

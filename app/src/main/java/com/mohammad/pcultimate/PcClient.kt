@@ -80,11 +80,15 @@ fun decodeBitmap(b64: String): Bitmap? = try {
 object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("pc", Context.MODE_PRIVATE)
     fun host(c: Context): String = p(c).getString("host", "") ?: ""
-    fun port(c: Context): Int = p(c).getInt("port", 8765)
-    fun pin(c: Context): String = p(c).getString("pin", "") ?: ""
+    /** the encrypted port; "port" was the one of older versions */
+    fun port(c: Context): Int = p(c).getInt("tls_port", SECURE_PORT)
+    /** the certificate of the PC this phone is paired with (SHA-256), or "" */
+    fun fingerprint(c: Context): String = p(c).getString("tls_fp", "") ?: ""
+    fun saveFingerprint(c: Context, v: String) { if (v != fingerprint(c)) p(c).edit().putString("tls_fp", v).apply() }
+    const val SECURE_PORT = 8768
     fun sens(c: Context): Float = p(c).getFloat("sens", 2.0f)
     fun save(c: Context, host: String, port: Int) {
-        p(c).edit().putString("host", host).putInt("port", port).apply()
+        p(c).edit().putString("host", host).putInt("tls_port", port).apply()
     }
     /** Random id this phone uses to identify itself once the PC has approved it. */
     fun token(c: Context): String {
@@ -110,6 +114,8 @@ object Prefs {
 object PcState {
     var connected by mutableStateOf(false)
     var status by mutableStateOf("Not connected")
+    /** the PC that answers isn't the one this phone was paired with */
+    var otherPc by mutableStateOf(false)
     var pcName by mutableStateOf("")
     var pcVersion by mutableStateOf("")
     /** "windows" or "mac": the keyboard shows the matching keys and shortcuts. */
@@ -186,6 +192,8 @@ object PcClient {
     private var udpSocket: DatagramSocket? = null
     @Volatile private var udpTarget: InetAddress? = null
     @Volatile private var udpPort = 0
+    /** encrypts the pointer's packets; made anew by each connection */
+    @Volatile private var udpSeal: PointerSeal? = null
 
     private var appCtx: Context? = null
     private var lastThumbKey = ""
@@ -223,12 +231,13 @@ object PcClient {
     // ------------------------------------------------------------ connection
 
     private fun setStatus(isConnected: Boolean, text: String) {
-        if (!isConnected) udpPort = 0
+        if (!isConnected) udpSeal = null
         connected = isConnected
         statusText = text
         main.post {
             PcState.connected = isConnected
             PcState.status = text
+            PcState.otherPc = !isConnected && otherPc
             listeners.forEach { it.onStatus(isConnected, text) }
         }
     }
@@ -254,13 +263,7 @@ object PcClient {
         // on mobile data the home address can't work: go straight to the remote path
         if (!onWifi(c) && canGoRemote(c)) { startRemote(c); return }
         setStatus(false, "Connecting…")
-        val request = Request.Builder().url("ws://$host:${Prefs.port(c)}").build()
-        ws = http.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                val auth = JSONObject().put("t", "auth").put("token", Prefs.token(c)).put("device", Prefs.deviceName(c))
-                Prefs.pin(c).takeIf { it.isNotBlank() }?.let { auth.put("pin", it) }
-                webSocket.send(auth.toString())
-            }
+        ws = HomeLink.open(c, http, "", listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) = handle(text) { webSocket.send(it) }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -306,8 +309,17 @@ object PcClient {
         if (!badPin) main.postDelayed({ if (!connected && listeners.isNotEmpty()) connect() }, 3000)
     }
 
+    /** Another PC answers at this address, or the same one with a new certificate. Only the person can decide to pair with it. */
+    @Volatile private var otherPc = false
+
+    /** Forgets the PC this phone was paired with, so it can be paired with the one that answers now. */
+    fun pairAgain() {
+        appCtx?.let { Prefs.saveFingerprint(it, "") }
+        reconnect()
+    }
+
     fun reconnect() {
-        badPin = false
+        badPin = false; otherPc = false
         synchronized(this) { ws?.cancel(); ws = null; remote?.close(); remote = null }
         viaRemote = false
         connect()
@@ -319,6 +331,7 @@ object PcClient {
             "hello" -> {
                 badPin = false
                 udpPort = j.optInt("udp", 0)
+                udpSeal = j.optString("udp_key").takeIf { it.length == 64 }?.let { PointerSeal(j.optLong("udp_id"), it) }
                 val name = j.optString("name")
                 val version = j.optString("version")
                 val host = appCtx?.let { Prefs.host(it) } ?: ""
@@ -349,6 +362,8 @@ object PcClient {
                     "busy" -> "Your PC is answering another phone. Try again"
                     "wrong_pin" -> "Wrong PIN"
                     "locked" -> "Too many wrong PINs. Try again in 15 minutes"
+                    "code" -> "Not paired, because the codes weren't the same"
+                    "other_pc" -> { otherPc = true; "This isn't the PC this phone was paired with" }
                     else -> "Your PC didn't accept this phone"
                 }
                 badPin = true
@@ -429,12 +444,13 @@ object PcClient {
     private fun sendFast(payload: String): Boolean {
         remote?.let { if (it.open) return it.sendFast(payload) }
         val target = udpTarget
-        if (!connected || target == null || udpPort == 0) return false
+        val seal = udpSeal
+        if (!connected || target == null || udpPort == 0 || seal == null) return false
         val port = udpPort
         udpHandler.post {
             try {
                 val sock = udpSocket ?: DatagramSocket().also { udpSocket = it }
-                val b = payload.toByteArray()
+                val b = seal.seal(payload)
                 sock.send(DatagramPacket(b, b.size, target, port))
             } catch (_: Exception) {
             }
@@ -504,7 +520,7 @@ object PcClient {
     fun testShortcut(s: Shortcut) = send(JSONObject().put("t", "test_shortcut").put("item", s.toJson(false)))
     fun deleteShortcut(id: String) = send(JSONObject().put("t", "delete_shortcut").put("id", id))
 
-    /** Finds the PC on the local network. Call from a background thread. */
+    /** Finds the PC on the local network: address, encrypted port (0: its app is too old for that) and name. Call from a background thread. */
     fun discover(): Triple<String, Int, String>? = try {
         DatagramSocket().use { s ->
             s.broadcast = true
@@ -515,7 +531,7 @@ object PcClient {
             val p = DatagramPacket(buf, buf.size)
             s.receive(p)
             val j = JSONObject(String(p.data, 0, p.length))
-            Triple(p.address.hostAddress ?: "", j.optInt("port", 8765), j.optString("name"))
+            Triple(p.address.hostAddress ?: "", j.optInt("tls", 0), j.optString("name"))
         }
     } catch (e: Exception) {
         null

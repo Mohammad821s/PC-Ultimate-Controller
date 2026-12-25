@@ -78,16 +78,7 @@ class StreamClient(private val ctx: Context, private val onFrame: (Bitmap) -> Un
         if (host.isBlank()) { setStatus("Set up your PC first"); return }
         if (PcClient.viaRemote) { startRemote(quality); return }
         setStatus("Connecting…")
-        val req = Request.Builder().url("ws://$host:${Prefs.port(ctx)}").build()
-        ws = http.newWebSocket(req, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                val auth = JSONObject().put("t", "auth").put("token", Prefs.token(ctx))
-                    .put("device", Prefs.deviceName(ctx)).put("mode", "stream").put("quality", quality)
-                    .put("audio", StreamQuality.audio(ctx))
-                Prefs.pin(ctx).takeIf { it.isNotBlank() }?.let { auth.put("pin", it) }
-                webSocket.send(auth.toString())
-            }
-
+        ws = HomeLink.open(ctx, http, "stream", JSONObject().put("quality", quality).put("audio", StreamQuality.audio(ctx)), object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                 val data = bytes.toByteArray()
                 if (data.isNotEmpty() && data[0] == 'A'.code.toByte()) {
