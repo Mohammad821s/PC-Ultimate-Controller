@@ -9,10 +9,12 @@ import ctypes
 import subprocess
 import sys
 
+import monitor
+
 IS_MAC = sys.platform == "darwin"
 DELAY_S = 5
 NO_WINDOW = 0x08000000
-ACTIONS = ("shutdown", "restart", "sleep", "lock", "screen_off", "cancel")
+ACTIONS = ("shutdown", "restart", "sleep", "lock", "screen_off", "monitor_off", "monitor_on", "cancel")
 
 
 def fast_startup():
@@ -43,7 +45,12 @@ def run(action):
     if action not in ACTIONS:
         return False, "Unknown action", 0
     if IS_MAC:
-        return _mac(action)
+        if action == "monitor_on":
+            action = "wake"
+        return _mac("screen_off" if action == "monitor_off" else action)
+    if action in ("monitor_off", "monitor_on"):
+        ok, error = monitor.off() if action == "monitor_off" else monitor.on()
+        return ok, error, 0
     cmd = windows_command(action)
     if cmd:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW)
@@ -69,6 +76,7 @@ def _mac(action):
         "sleep": ["pmset", "sleepnow"],
         "lock": ["osascript", "-e", 'tell application "System Events" to keystroke "q" using {control down, command down}'],
         "screen_off": ["pmset", "displaysleepnow"],
+        "wake": ["caffeinate", "-u", "-t", "2"],
     }[action]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
     return r.returncode == 0, r.stderr.strip()[:200], 0

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -208,8 +209,7 @@ class StreamActivity : ComponentActivity() {
             }
             val ratio = StreamState.screenW.toFloat() / StreamState.screenH.coerceAtLeast(1)
             // square corners: rounded ones hid the edges of the PC screen (taskbar corners, close buttons)
-            Picture(Modifier.fillMaxWidth().aspectRatio(ratio.coerceIn(0.5f, 3f)), rounded = false)
-            TouchpadPanel(Modifier.weight(1f))
+            val tools: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { keyboard = true },
@@ -222,6 +222,18 @@ class StreamActivity : ComponentActivity() {
                 }
                 CameraButton()
                 MicButton()
+            }
+            }
+            if (wide()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Picture(Modifier.weight(1f).fillMaxHeight(), rounded = false)
+                Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TouchpadPanel(Modifier.weight(1f))
+                    tools()
+                }
+            } else {
+                Picture(Modifier.fillMaxWidth().aspectRatio(ratio.coerceIn(0.5f, 3f)), rounded = false)
+                TouchpadPanel(Modifier.weight(1f))
+                tools()
             }
         }
         if (keyboard) KeyboardSheet { keyboard = false }

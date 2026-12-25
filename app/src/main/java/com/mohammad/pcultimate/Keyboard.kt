@@ -514,7 +514,8 @@ internal fun KeyboardSheet(onDismiss: () -> Unit) {
     // nothing may stay held on the PC once the keyboard is gone
     DisposableEffect(Unit) { onDispose { Mods.reset() } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = cs.surface) {
+    // full-size keys need the width of a tablet; the phone sheet stops at 640
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = cs.surface, sheetMaxWidth = if (tablet()) 1080.dp else 640.dp) {
         Column(
             Modifier.fillMaxWidth().imePadding().padding(start = 12.dp, end = 12.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -754,8 +755,8 @@ private fun TypePanel() {
 /** A compact PC keyboard: every key, held as long as your finger is on it. */
 @Composable
 private fun FullKeyboard(arabic: Boolean) {
-    val gap = 4.dp
-    val h = 46.dp
+    val gap = if (tablet()) 6.dp else 4.dp
+    val h = if (tablet()) 58.dp else 46.dp
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

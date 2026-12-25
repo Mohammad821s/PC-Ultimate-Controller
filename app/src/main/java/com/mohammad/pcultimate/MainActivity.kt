@@ -25,10 +25,12 @@ sealed class Screen {
     data object Home : Screen()
     data object Settings : Screen()
     data object Voice : Screen()
+    data object Play : Screen()
     data class Editor(val shortcut: Shortcut?) : Screen()
 }
 
 class MainActivity : ComponentActivity(), PcClient.Listener {
+    private var go by mutableStateOf<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,10 +47,13 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
         }
         startForegroundService(PcService.intent(this, PcService.ACTION_START))
 
+        PcPlay.load(this)
+        if (savedInstanceState == null) wantsPlay(intent)
         val firstRun = Prefs.host(this).isBlank()
         setContent {
             AppTheme {
                 var screen by remember { mutableStateOf<Screen>(if (firstRun) Screen.Settings else Screen.Home) }
+                androidx.compose.runtime.LaunchedEffect(go) { go?.let { screen = it; go = null } }
                 BackHandler(enabled = screen != Screen.Home) { screen = if (screen == Screen.Voice) Screen.Settings else Screen.Home }
                 AnimatedContent(
                     targetState = screen,
@@ -63,8 +68,10 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
                             onFloating = { openFloating() },
                             onConnect = { screen = Screen.Settings },
                             onScreen = { startActivity(Intent(this@MainActivity, StreamActivity::class.java)) },
+                            onPlay = { screen = Screen.Play },
                         )
                         Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home }, onVoice = { screen = Screen.Voice })
+                        Screen.Play -> PlayScreen(onBack = { screen = Screen.Home })
                         Screen.Voice -> VoiceScreen(onBack = { screen = Screen.Settings })
                         is Screen.Editor -> EditorScreen(s.shortcut, onDone = { screen = Screen.Home })
                     }
@@ -91,16 +98,31 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
         PcClient.listeners.add(this)
         if (!PcClient.connected) PcClient.connect()
         Updater.check(this)
+        // the stream asked to come back with lighter settings; give the old one a moment to close
+        if (PcPlay.again) { PcPlay.again = false; window.decorView.postDelayed({ if (!isFinishing) PcPlay.start(this) }, 900) }
+    }
+
+    /** From the launcher shortcut or a widget: straight to playing. */
+    private fun wantsPlay(i: Intent?) {
+        if (i?.action != ACTION_PLAY) return
+        go = Screen.Play
+        window.decorView.postDelayed({ if (!isFinishing) PcPlay.start(this) }, 1200)   // the connection to the PC comes up meanwhile
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        wantsPlay(intent)
         if (intent.getBooleanExtra(Updater.EXTRA_OPEN, false)) { Updater.dismissed = false; Updater.check(this, force = true) }
     }
 
     override fun onPause() {
         PcClient.listeners.remove(this)
         super.onPause()
+    }
+
+    companion object {
+        const val ACTION_PLAY = "com.mohammad.pcultimate.PLAY"
+        fun play(c: android.content.Context): Intent = Intent(c, MainActivity::class.java).setAction(ACTION_PLAY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     private fun openFloating() {

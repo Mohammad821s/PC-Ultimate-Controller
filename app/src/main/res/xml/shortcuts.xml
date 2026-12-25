@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="play" android:enabled="true" android:icon="@drawable/ic_shortcut_play" android:shortcutShortLabel="@string/shortcut_play">
+        <intent android:action="com.mohammad.pcultimate.PLAY" android:targetPackage="com.mohammad.pcultimate" android:targetClass="com.mohammad.pcultimate.MainActivity" />
+    </shortcut>
+</shortcuts>

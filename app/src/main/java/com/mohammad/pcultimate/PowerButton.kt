@@ -67,7 +67,7 @@ internal fun PowerButton() {
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            listOf("screen_off", "lock", "sleep", "restart").forEach { id ->
+            ((if (PcState.canMonitor) listOf("monitor_off", "monitor_on") else listOf("screen_off")) + listOf("lock", "sleep", "restart")).forEach { id ->
                 val a = WidgetActions[id]!!
                 DropdownMenuItem(
                     text = { Text(a.label) },

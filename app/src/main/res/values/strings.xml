@@ -5,4 +5,5 @@
     <string name="widget_small_desc">What\'s playing, with previous, play and next</string>
     <string name="widget_large_desc">Player, volume, shortcuts, touchpad and power in one place</string>
     <string name="widget_power_desc">Shuts your PC down, or turns it on when it\'s off</string>
+    <string name="shortcut_play">Play games</string>
 </resources>

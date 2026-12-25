@@ -126,6 +126,10 @@ object PcState {
     var canFiles by mutableStateOf(false)
     /** the PC app is new enough for voice commands */
     var canVoice by mutableStateOf(false)
+    /** the PC can switch its monitor off and on by itself */
+    var canMonitor by mutableStateOf(false)
+    /** the PC app can link this device with Sunshine */
+    var canPlay by mutableStateOf(false)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList())
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
     var browsers by mutableStateOf<List<BrowserEntry>>(emptyList())
@@ -323,8 +327,9 @@ object PcClient {
                 val power = j.optBoolean("power")
                 val files = j.optBoolean("files")
                 val voice = j.optBoolean("voice")
+                val monitor = j.optBoolean("monitor"); val play = j.optBoolean("play")
                 appCtx?.let { Prefs.savePcName(it, name) }
-                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power; PcState.canFiles = files; PcState.canVoice = voice }
+                main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power; PcState.canFiles = files; PcState.canVoice = voice; PcState.canMonitor = monitor; PcState.canPlay = play }
                 val isRemote = j.optBoolean("remote")
                 if (!isRemote) {
                     val relay = j.optString("relay"); val rid = j.optString("rid")
@@ -335,6 +340,7 @@ object PcClient {
                 while (true) { val s = pending.poll() ?: break; reply(s) }
                 send(JSONObject().put("t", "list_shortcuts"))
                 if (voice) send(JSONObject().put("t", "voice_state"))
+                if (play) send(JSONObject().put("t", "stream_info"))
             }
             "pair_wait" -> setStatus(false, "Approve this phone on your PC")
             "auth_fail" -> {
@@ -372,6 +378,7 @@ object PcClient {
             "voice" -> main.post { VoiceTalk.onPc(j) }
             "voice_state" -> main.post { VoicePc.onPc(j) }
             "voice_read" -> main.post { VoicePc.read = j }
+            "stream_info", "stream_pair" -> appCtx?.let { PcPlay.onPcMessage(it, j) }
             "power" -> main.post { PcPower.onPcMessage(j) }
             "waker_state", "waker_link" -> appCtx?.let { PcWaker.onPcMessage(it, j) }
             "volume" -> {

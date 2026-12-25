@@ -74,10 +74,7 @@ fun SettingsScreen(onBack: () -> Unit, onVoice: () -> Unit = {}) {
             IconTile(R.drawable.ic_arrow_back, "Back", onClick = onBack)
             Text("Settings", style = MaterialTheme.typography.titleLarge)
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+        val looks: @Composable ColumnScope.() -> Unit = {
             ConnectionSection()
 
             BluetoothSection()
@@ -129,7 +126,8 @@ fun SettingsScreen(onBack: () -> Unit, onVoice: () -> Unit = {}) {
             }
 
             WidgetsSection()
-
+        }
+        val works: @Composable ColumnScope.() -> Unit = {
             Section("Voice commands") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Language, spoken answers, your own phrases and the AI on your PC.", Modifier.weight(1f),
@@ -199,6 +197,13 @@ fun SettingsScreen(onBack: () -> Unit, onVoice: () -> Unit = {}) {
                 UpdatePanel()
             }
         }
+        if (wide()) Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = looks)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = works)
+        } else Column(
+            Modifier.weight(1f).page().verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) { looks(); works() }
     }
 }
 

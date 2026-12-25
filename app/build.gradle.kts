@@ -37,6 +37,7 @@ android {
     }
 
     buildFeatures { compose = true }
+    packaging { resources.excludes += listOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "org/bouncycastle/pqc/**") }
     testOptions { unitTests.isIncludeAndroidResources = true }
 
     compileOptions {

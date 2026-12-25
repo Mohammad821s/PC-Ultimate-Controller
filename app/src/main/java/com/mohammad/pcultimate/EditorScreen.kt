@@ -117,7 +117,7 @@ fun EditorScreen(existing: Shortcut?, onDone: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().imePadding()
+        Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().imePadding().page()
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

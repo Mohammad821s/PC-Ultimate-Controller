@@ -96,6 +96,7 @@ import keys  # noqa: E402
 import power  # noqa: E402
 import clip  # noqa: E402
 import transfer  # noqa: E402
+import stream  # noqa: E402
 import voice  # noqa: E402
 import voice_words  # noqa: E402
 
@@ -792,7 +793,9 @@ async def handle(msg):
     loop = asyncio.get_running_loop()
     if str(t).startswith("voice"):
         return await voice_desk().handle(msg)
-    if t == "clip":
+    if t == "stream_pair":
+        log("cmd stream_pair")     # the PIN stays out of the log
+    elif t == "clip":
         log(f"cmd clip {len(str(msg.get('s', '')))} characters")
     elif t not in ("move", "save_shortcut", "test_shortcut"):
         log(f"cmd {msg}")
@@ -876,12 +879,44 @@ async def handle(msg):
         return await phone_text(msg)
     elif t == "paste":
         await loop.run_in_executor(None, press_paste)
+    elif t == "stream_info":
+        return {"t": "stream_info", **await loop.run_in_executor(None, stream.info, local_ip())}
+    elif t == "stream_pair":
+        # takes a while (Sunshine, maybe a password box): the phone's other messages don't wait for it
+        asyncio.create_task(stream_pair(msg))
     elif t == "waker_link":
         return await waker_link()
     elif t == "waker_unlink":
         return await waker_unlink()
     elif t == "waker_state":
         return {"t": "waker_state", "linked": bool(CONFIG.get("waker")), "online": waker_online}
+
+
+stream_lock_pair = threading.Lock()
+
+
+async def stream_pair(msg):
+    """A paired phone or tablet wants to play: gives Sunshine the PIN it made."""
+    loop = asyncio.get_running_loop()
+    name = str(msg.get("name", ""))
+
+    def work():
+        if not stream_lock_pair.acquire(blocking=False):
+            return "busy"
+        try:
+            def asking():
+                asyncio.run_coroutine_threadsafe(broadcast({"t": "stream_pair", "name": name, "ask": True}), loop)
+            return stream.pair(CONFIG, save_config, name, str(msg.get("device", ""))[:60] or "Phone",
+                               str(msg.get("pin", "")), log, asking)
+        except Exception as e:
+            log(f"stream pairing: {e!r}")
+            return "off"
+        finally:
+            stream_lock_pair.release()
+
+    why = await loop.run_in_executor(None, work)
+    log(f"stream pairing: {why or 'ok'}")
+    await broadcast({"t": "stream_pair", "name": name, "ok": not why, "error": why})
 
 
 # ---------------------------------------------------------------- pairing (approve the phone on the PC)
@@ -1694,7 +1729,8 @@ a{{color:#7FA6FF;word-break:break-all}} ol{{color:#9AA4B5;padding-left:1.2rem}}
 def hello_messages(remote_access):
     hello = {"t": "hello", "name": socket.gethostname(), "udp": INPUT_PORT, "version": VERSION,
              "os": "mac" if IS_MAC else "windows", "web": phone_link(),
-             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True, "voice": True}
+             "remote": remote_access, "waker": bool(CONFIG.get("waker")), "power": True, "files": True, "voice": True,
+             "monitor": True, "play": not IS_MAC}
     if remote.AVAILABLE:
         hello["relay"] = relay_url()
         hello["rid"] = remote_identity()["id"]

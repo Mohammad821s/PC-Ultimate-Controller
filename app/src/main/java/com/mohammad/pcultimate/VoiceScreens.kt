@@ -262,7 +262,7 @@ internal fun VoiceScreen(onBack: () -> Unit) {
 
 @Composable
 private fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 18.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding().page().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             IconTile(R.drawable.ic_arrow_back, "Back", onClick = onBack)
             Text(title, style = MaterialTheme.typography.titleLarge)

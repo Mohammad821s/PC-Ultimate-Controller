@@ -48,7 +48,7 @@ val FINGERS = listOf("Thumb", "Index", "Middle", "Ring", "Little")
 fun GestureList(onBack: () -> Unit, onOpen: (Gesture) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val c = LocalContext.current
-    Column(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
+    Column(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().page().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             IconTile(R.drawable.ic_arrow_back, "Back", onClick = onBack)
             Text("Gestures", style = MaterialTheme.typography.titleLarge)
@@ -235,8 +235,9 @@ fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean 
             if (!d.isNew) TextButton({ asking = "delete" }) { Text("Delete", color = Color(0xFFE5534B)) }
         }
 
+        val stage: @Composable (Modifier) -> Unit = { room ->
         // ---- the stage
-        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(StageLook.back)) {
+        Box(room.clip(RoundedCornerShape(24.dp)).background(StageLook.back)) {
             val holds = if (live != Live.OFF || tab != "shape") emptyList() else if (d.isHand) rig?.let { handHolds(it, HandShape(shape), d.hand.counts, finger) }.orEmpty()
                 else models?.let { m -> List(8) { Hold(it, m.face.hold(it, d.face), FaceDrag.part(it) == part) } }.orEmpty()
             Stage(scene, holds, Modifier.fillMaxSize(),
@@ -264,10 +265,11 @@ fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean 
                 }
             }
         }
-
+        }
+        val sheet: @Composable ColumnScope.(Modifier) -> Unit = { options ->
         // ---- what is set below it
         Segmented(listOf("shape" to "Shape", "does" to "What it does", "feel" to "Feel"), tab) { live = Live.OFF; tab = it }
-        Column(Modifier.fillMaxWidth().height(268.dp).verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(options.verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             when (tab) {
                 "shape" -> {
                     val note = remember(d.hand, d.face, d.hold, d.strict, rig) { d.twin(rig) }
@@ -287,6 +289,14 @@ fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean 
             },
             enabled = d.shaped, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)
         ) { Text(if (!d.shaped) "Make the gesture first" else if (d.command == null) "Choose what it does" else "Save gesture") }
+        }
+        if (wide()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            stage(Modifier.weight(1.2f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) { sheet(Modifier.weight(1f).fillMaxWidth()) }
+        } else {
+            stage(Modifier.weight(1f).fillMaxWidth())
+            sheet(Modifier.fillMaxWidth().height(268.dp))
+        }
     }
 
     if (asking.isNotEmpty()) {

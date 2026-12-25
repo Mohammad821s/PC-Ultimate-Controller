@@ -35,6 +35,7 @@ class StudioActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uprightOnPhones()
         PcClient.init(this)
         AppSettings.load(this)
         GestureStore.load(this)

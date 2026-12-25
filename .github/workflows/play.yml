@@ -1,0 +1,18 @@
+name: Game streaming check
+on:
+  push:
+    paths: ['pc/stream.py', 'pc/monitor.py', 'pc/power.py', 'pc/test_stream.py', '.github/workflows/play.yml']
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    defaults:
+      run: { shell: bash, working-directory: pc }
+    env: { PYTHONUTF8: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -u test_stream.py
+      - run: python -u test_power.py

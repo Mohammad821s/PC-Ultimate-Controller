@@ -190,7 +190,8 @@ object Widgets {
                 st.canWake -> service(c, id, PcService.ACTION_WAKE, null)
                 else -> service(c, id, PcService.ACTION_START, null)
             }
-            "restart", "sleep", "lock", "screen_off" -> power(key)
+            "game" -> PendingIntent.getActivity(c, 0, MainActivity.play(c).setData(Uri.parse("puc://widget/$id/game")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            "restart", "sleep", "lock", "screen_off", "monitor_off", "monitor_on" -> power(key)
             // Android lets a widget tap start the microphone only when it starts that service itself
             "mic" -> when {
                 st.micOn -> service(c, id, PcService.ACTION_MIC_OFF, null)

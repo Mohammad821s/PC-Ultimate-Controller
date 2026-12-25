@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -75,10 +79,10 @@ fun HomeScreen(
     onFloating: () -> Unit,
     onConnect: () -> Unit,
     onScreen: () -> Unit = {},
+    onPlay: () -> Unit = {},
 ) {
     var showKeyboard by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
-    val ctx = LocalContext.current
     Column(
         Modifier
             .fillMaxSize()
@@ -88,15 +92,40 @@ fun HomeScreen(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Header(onSettings, onConnect, onScreen)
-        if (!PcState.connected && PcWaker.linked) WakeCard()
-        NowPlayingCard()
-        ShortcutsRow(onAddShortcut, onEditShortcut)
-        TouchpadPanel(Modifier.weight(1f))
-        VoiceButton()
+        Header(onSettings, onConnect, onScreen, onPlay)
+        val wake = !PcState.connected && PcWaker.linked
+        // side by side: what you look at on the left, the touchpad as big as it gets on the right
+        if (wide()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.width(400.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (wake) WakeCard()
+                NowPlayingCard()
+                ShortcutsRow(onAddShortcut, onEditShortcut, grid = true)
+                VoiceButton()
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TouchpadPanel(Modifier.weight(1f))
+                Tools(onFloating) { showKeyboard = true }
+            }
+        } else {
+            if (wake) WakeCard()
+            NowPlayingCard()
+            ShortcutsRow(onAddShortcut, onEditShortcut)
+            TouchpadPanel(Modifier.weight(1f))
+            VoiceButton()
+            Tools(onFloating) { showKeyboard = true }
+        }
+    }
+
+    if (showKeyboard) KeyboardSheet { showKeyboard = false }
+}
+
+/** The row under the touchpad. */
+@Composable
+private fun Tools(onFloating: () -> Unit, onKeyboard: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { showKeyboard = true },
+                onClick = onKeyboard,
                 modifier = Modifier.size(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 contentPadding = PaddingValues(0.dp),
@@ -116,13 +145,10 @@ fun HomeScreen(
                 Text("Floating pad", maxLines = 2, lineHeight = 16.sp)
             }
         }
-    }
-
-    if (showKeyboard) KeyboardSheet { showKeyboard = false }
 }
 
 @Composable
-private fun Header(onSettings: () -> Unit, onConnect: () -> Unit, onScreen: () -> Unit) {
+private fun Header(onSettings: () -> Unit, onConnect: () -> Unit, onScreen: () -> Unit, onPlay: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -148,6 +174,10 @@ private fun Header(onSettings: () -> Unit, onConnect: () -> Unit, onScreen: () -
         }
         if (PcState.connected) {
             PowerButton()
+            Spacer(Modifier.width(8.dp))
+        }
+        if (PcState.pcOs != "mac") {
+            IconTile(R.drawable.ic_game, "Play games", onClick = onPlay)
             Spacer(Modifier.width(8.dp))
         }
         IconTile(R.drawable.ic_screen, "Show PC screen", onClick = onScreen)
@@ -281,17 +311,16 @@ fun ShortcutIcon(s: Shortcut, size: Dp = 56.dp) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit) {
+private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit, grid: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Shortcuts", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text("Hold to edit", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(PcState.shortcuts, key = { it.id }) { s ->
+        val one: @Composable (Shortcut) -> Unit = { s ->
                 Column(
                     Modifier.width(64.dp).clip(RoundedCornerShape(14.dp))
                         .combinedClickable(onClick = { PcClient.shortcut(s.id) }, onLongClick = { onEdit(s) }),
@@ -301,8 +330,8 @@ private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit) {
                     ShortcutIcon(s)
                     Text(s.name, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            }
-            item {
+        }
+        val add: @Composable () -> Unit = {
                 Column(
                     Modifier.width(64.dp).clip(RoundedCornerShape(14.dp)).combinedClickableCompat(onAdd),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -314,7 +343,13 @@ private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit) {
                     ) { Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(20.dp), tint = cs.onSurfaceVariant) }
                     Text("Add", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
-            }
+        }
+        if (grid) FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            PcState.shortcuts.forEach { one(it) }
+            add()
+        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(PcState.shortcuts, key = { it.id }) { one(it) }
+            item { add() }
         }
     }
 }
