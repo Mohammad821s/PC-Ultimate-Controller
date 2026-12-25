@@ -22,18 +22,8 @@ for i in $(seq 1 30); do adb shell dumpsys activity activities | grep -m1 "Resum
 sleep 25; shot 2_stream; sleep 8; shot 3_stream
 adb shell input tap 300 300; adb shell input swipe 400 400 700 600 300
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 4_menu
-adb shell uiautomator dump /sdcard/ui.xml; adb pull /sdcard/ui.xml $O/ui.xml
-tap() { python3 - "$1" <<'PY'
-import re,sys,subprocess
-s=open('out/ui.xml',encoding='utf-8').read()
-m=re.search(r'text="'+re.escape(sys.argv[1])+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
-if m:
-    a=list(map(int,m.groups())); subprocess.run(['adb','shell','input','tap',str((a[0]+a[2])//2),str((a[1]+a[3])//2)]); print('tapped',sys.argv[1])
-else: print('NOT FOUND',sys.argv[1])
-PY
-}
-tap "Buttons on the screen"; sleep 2; shot 5_buttons
-tap "End"; sleep 5; shot 6_ended
+adb shell input tap 1091 385; sleep 2; shot 5_buttons      # Buttons on the screen
+adb shell input tap 1091 593; sleep 6; shot 6_ended        # End
 # a second start must not pair again
 adb shell am start -W -n $P/.MainActivity -a $P.PLAY; sleep 22; shot 7_again
 adb logcat -d -v time | grep -v "pending audio" | grep -E "ANR in|limelight|AndroidRuntime|pcultimate|MediaCodec" | tail -c 60000 > $O/logcat.txt

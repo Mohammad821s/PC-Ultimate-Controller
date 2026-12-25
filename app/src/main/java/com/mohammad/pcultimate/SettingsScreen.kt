@@ -195,6 +195,11 @@ fun SettingsScreen(onBack: () -> Unit, onVoice: () -> Unit = {}) {
                     ) { Text("Check for updates") }
                 }
                 UpdatePanel()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Game streaming is built on Moonlight, free software under the GNU GPL v3. So is this app.",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$REPO"))) }) { Text("Source code") }
+                }
             }
         }
         if (wide()) Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {

@@ -13,6 +13,9 @@ Control your Windows PC or Mac from your Android phone, over your home network.
   - One-tap shortcuts that match the PC's system (Copy, Paste, Switch app, Screenshot...), plus your own: tap **+ Add**, long-press one of yours to remove it
 - Voice commands in Arabic (Iraqi too) and English: "افتح يوتيوب وبعدين كبّر الشاشة", "turn the volume up". Several in one sentence, your own phrases, and a question before anything that turns the PC off. Also in the web app on an iPhone.
   - Optional AI on the PC itself for free sentences (Whisper and Qwen3 8B through Ollama; needs an NVIDIA card with 8 GB). Set it up from the phone: Settings, Voice commands. It starts only when needed and gives the whole card back as soon as a game runs.
+- **Play** the PC's games on a phone or tablet: one tap turns the PC on, links with Sunshine and shows the game, with a Bluetooth or USB controller, touch, or buttons on the screen
+- The PC's **monitor** off and on by itself: the PC keeps running and moving the mouse doesn't wake it (monitors with DDC/CI)
+- Layouts for tablets
 
 ## Download
 
@@ -59,6 +62,18 @@ On a Mac the touchpad, keyboard, shortcuts, volume and media keys work. Screen s
   - `{"type": "command", "command": "..."}` runs a command
 
 Restart the server with `restart.bat` after editing (no admin prompt needed).
+
+## Play games (Windows)
+
+1. Install [Sunshine](https://github.com/LizardByte/Sunshine/releases/latest) on the PC and choose a user name and password on the page it opens.
+2. In the phone app tap the controller icon, then **Play**. The first time, a box on the PC asks for that user name and password. They stay on the PC, encrypted for your Windows user.
+3. While playing, go back once for the menu.
+
+Away from home, install [Tailscale](https://tailscale.com/download) on both and sign in with the same account. The app finds the PC by itself, once it has been connected at home.
+
+## Licence
+
+GNU GPL v3 (`LICENSE`). The player in `stream/` is Moonlight for Android by Cameron Gutman and contributors; `stream/README.md` lists what was changed.
 
 ## Notes
 
