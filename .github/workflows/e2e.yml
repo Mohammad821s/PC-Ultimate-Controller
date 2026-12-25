@@ -18,9 +18,9 @@ jobs:
         with: { gradle-version: '8.11.1', cache-read-only: false }
       - name: Files the build needs
         run: |
-          mkdir -p app/src/main/res/font app/src/main/assets out
-          curl -fsSL -o app/src/main/res/font/manrope.ttf "https://github.com/google/fonts/raw/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
-          curl -fsSL -o app/src/main/res/font/inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
+          mkdir -p app/src/main/res/font app/src/main/assets out; echo "$GITHUB_SHA" > out/sha.txt
+          curl -fsSL --retry 5 --retry-all-errors -o app/src/main/res/font/manrope.ttf "https://github.com/google/fonts/raw/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
+          curl -fsSL --retry 5 --retry-all-errors -o app/src/main/res/font/inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
           keytool -genkeypair -keystore app/release.keystore -storetype PKCS12 -alias pcultimate -keyalg RSA -keysize 2048 -validity 100 -storepass pcultimate -keypass pcultimate -dname "CN=check"
           git clone -q --depth 1 --branch v12.2 https://github.com/moonlight-stream/moonlight-android.git /tmp/ml
           for l in openssl opus; do cp -r /tmp/ml/app/src/main/jni/moonlight-core/$l/x86_64 stream/src/main/jni/moonlight-core/$l/; done
