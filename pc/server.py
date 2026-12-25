@@ -11,6 +11,7 @@ import ctypes
 import json
 import os
 import random
+import re
 import socket
 import subprocess
 import sys
@@ -44,6 +45,29 @@ def log(msg):
             f.write(time.strftime("%H:%M:%S ") + str(msg) + "\n")
     except Exception:
         pass
+
+
+
+def wipe_old_log(config, save):
+    """Older versions wrote typed text into server.log and spoken text into whisper.log. Deleted once; the settings remember that it was done."""
+    if config.get("log_wiped"):
+        return False
+    try:
+        for old in (LOG_PATH, os.path.join(paths.DATA, "whisper.log")):
+            if os.path.exists(old):
+                os.remove(old)
+    except OSError:
+        return False  # in use: again at the next start
+    config["log_wiped"] = True
+    save()
+    return True
+
+
+def what(msg):
+    """A message for the log: its type and length, never what is in it."""
+    t = str(msg.get("t"))
+    return f"{t if re.fullmatch(r'[a-z_]{1,30}', t) else 'unknown'} ({len(json.dumps(msg, ensure_ascii=False))} characters)"
+
 
 DEFAULT_CONFIG = {
     "pin": "",
@@ -323,7 +347,7 @@ def _invoke_with(auto, pt):
                     ctl.GetExpandCollapsePattern().Expand()
                 else:
                     ctl.GetLegacyIAccessiblePattern().DoDefaultAction()
-                log(f"taskbar {how}: '{ctl.Name}'")
+                log(f"taskbar {how}")
                 return True
             except Exception:
                 continue
@@ -506,7 +530,7 @@ def skip_episode(which):
         return False
     t0 = time.time()
     name = run_com(lambda auto: library.press_skip_button(auto, which, [fg]), 5)
-    log(f"skip {which}: button {name!r} in {time.time() - t0:.2f}s ({title[:40]})")
+    log(f"skip {which}: button {name!r} in {time.time() - t0:.2f}s")
     return bool(name)
 
 
@@ -661,7 +685,7 @@ def launch_store_app(name):
 def run_shortcut(sid):
     sc = SHORTCUTS.get(sid)
     if not sc:
-        log(f"unknown shortcut {sid}")
+        log("unknown shortcut")
         return
     library.run(sc)
 
@@ -793,14 +817,8 @@ async def handle(msg):
     loop = asyncio.get_running_loop()
     if str(t).startswith("voice"):
         return await voice_desk().handle(msg)
-    if t == "stream_pair":
-        log("cmd stream_pair")     # the PIN stays out of the log
-    elif t == "clip":
-        log(f"cmd clip {len(str(msg.get('s', '')))} characters")
-    elif t not in ("move", "save_shortcut", "test_shortcut"):
-        log(f"cmd {msg}")
-    elif t != "move":
-        log(f"cmd {t} {str(msg.get('item', {}).get('name', ''))}")
+    if t != "move":
+        log(f"cmd {what(msg)}")
     if t == "move":
         mouse_move(msg.get("dx", 0), msg.get("dy", 0))
     elif t == "click":
@@ -1173,7 +1191,7 @@ async def _stream_body(ws, first, peer, loop):
                 else:
                     await handle(m)
             except Exception as e:
-                log(f"stream command error: {e}")
+                log(f"stream command error: {type(e).__name__}")
         state["open"] = False
         wake.set()
 
@@ -1417,7 +1435,7 @@ def client_gone(ws):
     clients.discard(ws)
     released = KEYBOARD.release_all()
     if released:
-        log(f"released held keys {released}")
+        log(f"released {len(released)} held keys")
 
 
 async def key_watchdog():
@@ -1425,7 +1443,7 @@ async def key_watchdog():
         await asyncio.sleep(1.0)
         old = KEYBOARD.expire()
         if old:
-            log(f"released keys held too long {old}")
+            log(f"released {len(old)} keys held too long")
 
 
 _mic = {"session": None}
@@ -1640,7 +1658,7 @@ async def client_handler(ws, *_):
                 if reply:
                     await ws.send(json.dumps(reply, ensure_ascii=False))
             except Exception as e:
-                log(f"command error: {e}")
+                log(f"command error: {type(e).__name__}")
     except Exception:
         pass
     finally:
@@ -1991,6 +2009,7 @@ def mac_app_setup():
 
 async def main():
     replace_old_instance()
+    wipe_old_log(CONFIG, save_config)
     log("server started")
     threading.Thread(target=mic.recover, args=(log,), daemon=True).start()
     threading.Thread(target=transfer.clean_old_parts, daemon=True).start()
@@ -2012,7 +2031,7 @@ async def main():
         print("Fast input disabled:", e)
     async with websockets.serve(client_handler, "0.0.0.0", PORT, compression=None, max_size=2 ** 22):
         ip = local_ip()
-        print(f"PC Ultimate Controller running on {ip}:{PORT}  PIN: {CONFIG['pin']}")
+        print(f"PC Ultimate Controller running on {ip}:{PORT}")   # not the PIN: on a Mac this goes to a file
         if not IS_MAC:
             print("Now-playing info:", "on" if MediaManager else "off (run setup.bat to install it)")
         if NEW_PIN:

@@ -164,9 +164,9 @@ class Desk:
         try:
             text = await self.loop.run_in_executor(None, lambda: self.brain.hear(pcm, lang, self.names()[2]))
         except Exception as e:
-            self.log(f"voice: hearing failed {e!r}")
+            self.log(f"voice: hearing failed {type(e).__name__}")
             return await self._fail(vid, "error", arabic)
-        self.log(f"voice: heard {text!r} ({len(pcm) / 32000:.1f}s of sound in {time.time() - t:.1f}s)")
+        self.log(f"voice: heard {len(text)} characters ({len(pcm) / 32000:.1f}s of sound in {time.time() - t:.1f}s)")
         if not text:
             return await self._fail(vid, "nothing", arabic)
         await self._understand(vid, text)
@@ -202,7 +202,7 @@ class Desk:
         if not text:
             return await self._fail(vid, "nothing", arabic)
         if quiet:
-            self.log(f"voice: text {text!r}")
+            self.log(f"voice: text of {len(text)} characters")
         waiting = self.asked.get(vid)
         if waiting:
             answer = words.yes_or_no(text)
@@ -228,7 +228,7 @@ class Desk:
             if steps is None:
                 return await self._fail(vid, "missing", arabic, text, lost) if lost else await self._fail(vid, "unknown", arabic, text)
         except Exception as e:
-            self.log(f"voice: understanding failed {e!r}")
+            self.log(f"voice: understanding failed {type(e).__name__}")
             return await self._fail(vid, "error", arabic, text)
         first = next((s["a"] for s in steps if s["do"] == "power" and s["a"] in ASK_FIRST), None)
         if first:
@@ -264,9 +264,9 @@ class Desk:
                 except NotFound as e:
                     return await self._fail(vid, "missing", arabic, text, str(e))
                 except Exception as e:
-                    self.log(f"voice: step {s} failed {e!r}")
+                    self.log(f"voice: step {s['do']} failed {type(e).__name__}")
                     return await self._fail(vid, "error", arabic, text)
         steps = [{k: v for k, v in s.items() if k[0] != "_"} for s in steps]
         key = "searching" if steps[-1]["do"] == "search" else "done"
-        self.log(f"voice: did {[words.label(s) for s in steps]}{' (AI)' if ai else ''}")
+        self.log(f"voice: did {[s['do'] for s in steps]}{' (AI)' if ai else ''}")
         await self._send(vid, "done", ok=True, text=text, steps=[words.label(s) for s in steps], raw=steps, ai=ai, say=say(key, arabic))

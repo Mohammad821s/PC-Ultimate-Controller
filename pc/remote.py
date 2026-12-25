@@ -106,7 +106,7 @@ class RemoteAgent:
                             try:
                                 await self._on_relay(json.loads(raw))
                             except Exception as e:
-                                self.log(f"remote: message error {e!r}")
+                                self.log(f"remote: message error {type(e).__name__}")
                     finally:
                         keep.cancel()
             except Exception as e:
@@ -257,7 +257,7 @@ class RemoteAgent:
                             if reply and ch.readyState == "open":
                                 ch.send(json.dumps(reply))
                         except Exception as e:
-                            self.log(f"remote: screen command error {e!r}")
+                            self.log(f"remote: screen command error {type(e).__name__}")
                     asyncio.create_task(run())
 
                 if ch.readyState == "open":
@@ -431,7 +431,7 @@ class RemoteAgent:
             if reply:
                 await client.send(json.dumps(reply, ensure_ascii=False))
         except Exception as e:
-            self.log(f"remote: command error {e!r}")
+            self.log(f"remote: command error {type(e).__name__}")
 
     async def _drop(self, sid, pc, clients, media=None):
         if media is not None:

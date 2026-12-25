@@ -181,9 +181,10 @@ def windows():
 class Child:
     """A program without a window. It and everything it starts end together, also when this server is killed."""
 
-    def __init__(self, args, env=None, log=None):
+    def __init__(self, args, env=None, log=None, quiet=False):
+        """[quiet]: only its messages about itself are kept, not what it prints as its result."""
         self.out = open(log, "w", encoding="utf-8", errors="replace") if log else subprocess.DEVNULL
-        self.p = subprocess.Popen(args, env=env, stdout=self.out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=os.path.dirname(args[0]),
+        self.p = subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL if quiet else self.out, stderr=self.out, stdin=subprocess.DEVNULL, cwd=os.path.dirname(args[0]),
                                   creationflags=NO_WINDOW if IS_WIN else 0)
         self.job = self._job() if IS_WIN else None
 
@@ -345,7 +346,7 @@ class Brain:
                 break
         if name != self.game:
             self.game = name
-            self.log(f"voice: heavy program {name!r}" if name else "voice: no heavy program now")
+            self.log("voice: a heavy program runs" if name else "voice: no heavy program now")
             self.changed()
         return name
 
@@ -405,7 +406,7 @@ class Brain:
                 return
             t = time.time()
             self.whisper = Child([_exe("whisper"), "-m", os.environ.get("PCU_SPEECH") or _p("speech.bin"), "--host", "127.0.0.1", "--port", str(WHISPER_PORT), "-nt", "-sns", "-bs", "3"],
-                                 log=os.path.join(paths.DATA, "whisper.log"))
+                                 log=os.path.join(paths.DATA, "whisper.log"), quiet=True)  # it prints every sentence it hears
             self._started()
             try:
                 _wait(f"http://127.0.0.1:{WHISPER_PORT}/", self.whisper, 25)
@@ -484,7 +485,7 @@ class Brain:
                     "messages": [{"role": "system", "content": PROMPT % ", ".join(list(programs)[:40])}, {"role": "user", "content": text}]}
             r = json.loads(_get(f"http://127.0.0.1:{OLLAMA_PORT}/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"}, timeout=float(os.environ.get("PCU_WAIT", 120))))
             answer = r["message"]["content"]
-            self.log(f"voice: AI {answer} in {time.time() - t:.1f}s")
+            self.log(f"voice: AI answered with {len(answer)} characters in {time.time() - t:.1f}s")
             return to_steps(answer, text)
         finally:
             self.used = time.time()

@@ -222,7 +222,7 @@ def fetch_favicon(url, out):
             f.write(data)
         return True
     except Exception as e:
-        _log(f"favicon failed for {host}: {e}")
+        _log(f"favicon failed: {type(e).__name__}")
         return False
 
 
@@ -366,7 +366,7 @@ def run(sc):
         if app_id:
             subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app_id}"])
         else:
-            _log(f"app not found for shortcut {sc.get('name')}")
+            _log("app not found for a shortcut")
     elif kind == "command":
         cmd = sc.get("command", "").strip()
         if re.match(r"^[A-Za-z][\w+.-]*://", cmd):
@@ -388,7 +388,7 @@ def _run_mac(sc, kind):
         if app:
             macos.open_target(app)
         else:
-            _log(f"app not found for shortcut {sc.get('name')}")
+            _log("app not found for a shortcut")
     elif kind == "command":
         cmd = sc.get("command", "").strip()
         if re.match(r"^[A-Za-z][\w+.-]*://", cmd):
