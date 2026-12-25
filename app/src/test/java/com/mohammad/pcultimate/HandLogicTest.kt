@@ -139,6 +139,50 @@ class HandLogicTest {
         assertTrue("wrong $fistFromOpen $fistFromPoint $pointing $opening", fistFromOpen <= 1 && fistFromPoint <= 5 && pointing <= 1 && opening <= 1)
     }
 
+    /** Clicking from the front, the sides, above, below and behind; and hands that do something else from the same places. */
+    @Test fun clicksFromEverySide() {
+        val rows = javaClass.getResource("/angles.csv")!!.readText().lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split(",") }
+        val results = rows.groupBy { it[0] to "${it[1]},${it[2]}" }.map { (k, v) ->
+            val c = HandCommands(); val out = ArrayList<HandAction>(); var now = 1000L
+            for (r in v.sortedBy { it[3].toInt() }) {
+                now += 33
+                out += if (r[4] == "-") c.next(now, null, 4 / 3f, "", 0f) else c.next(now, FloatArray(42) { r[4 + it].toFloat() }, 4 / 3f, "None", 0f, world = FloatArray(63) { r[46 + it].toFloat() })
+            }
+            repeat(8) { now += 33; out += c.next(now, null, 4 / 3f, "", 0f) }
+            Triple(k.first, k.second, out.filter { it is HandAction.Press || it is HandAction.Release || it is HandAction.RightClick })
+        }
+        for ((what, l) in results.groupBy { it.first }) {
+            val good = l.filter { if (what.startsWith("click")) it.third == click else it.third.isEmpty() }
+            println("$what: ${good.size} of ${l.size}; not from ${(l - good.toSet()).map { it.second }}")
+            assertTrue("$what ${good.size} of ${l.size}", good.size >= if (what.startsWith("click")) l.size - 2 else l.size)
+        }
+    }
+
+    private fun with(id: String, change: (Tune) -> Tune) = HandCommands { BuiltIn.of(it).normal.let { t -> if (it == id) change(t) else t } }
+    private fun HandCommands.play(ms: Int, gesture: String = "None", at: (Float) -> FloatArray?): List<HandAction> {
+        val out = ArrayList<HandAction>(); val from = clock
+        while (clock < from + ms) { out += next(clock, at((clock - from) / ms.toFloat()), 1f, gesture, 0.9f); clock += 33 }
+        return out
+    }
+
+    @Test fun timesCanBeSet() {
+        val palm = { _: Float -> hand("1111") }
+        assertEquals(listOf(HandAction.PlayPause), with("play") { it.copy(hold = 100) }.play(300, "Open_Palm", palm))
+        assertEquals(emptyList<HandAction>(), HandCommands().play(300, "Open_Palm", palm))
+        assertEquals(emptyList<HandAction>(), with("play") { it.copy(hold = 1500) }.play(1400, "Open_Palm", palm))
+        // volume: once only, or more often
+        val up = { _: Float -> hand("0000", thumb = 90) }
+        assertEquals(1, with("volume") { it.copy(every = 0) }.play(3000, "Thumb_Up", up).size)
+        assertTrue(with("volume") { it.copy(hold = 100, every = 100) }.play(1000, "Thumb_Up", up).size >= 7)
+        // a click that has to be held, and the pointer's speed
+        val c = with("click") { it.copy(hold = 600) }
+        c.play(300) { hand("1000") }
+        assertEquals(emptyList<HandAction>(), c.play(400) { hand("1000", touch = 8) }.filter { it !is HandAction.Move })
+        assertEquals(listOf(HandAction.Press), c.play(400) { hand("1000", touch = 8) })
+        fun far(k: Float) = with("move") { it.copy(speed = k) }.let { m -> m.play(200) { hand("1000") }; m.play(600) { hand("1000", x = it) } }.filterIsInstance<HandAction.Move>().sumOf { it.dx.toDouble() }
+        assertEquals(far(1f) * 2, far(2f), far(1f) * 0.02)
+    }
+
     @Test fun fullScreen() {
         assertEquals(listOf(HandAction.FullScreen), Player().show(600, "Closed_Fist") { hand("0000") }.show(100) { hand("0000") }.show(2500, "Open_Palm") { hand("1111") }.out)
         assertEquals(emptyList<HandAction>(), Player().show(200, "Closed_Fist") { hand("0000") }.show(500, "Open_Palm") { hand("1111") }.out)

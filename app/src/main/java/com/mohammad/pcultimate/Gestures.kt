@@ -13,8 +13,15 @@ import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-/** What a gesture does. [type]: media, mouse, keys (names with +), shortcut (its id), all on the PC, or phone. */
+/**
+ * What a gesture does. [type]: media, mouse, keys (names with +), shortcut (its id), open (a website, app or command of its own, see [Shortcut]),
+ * say (a sentence for the voice commands), power (lock, monitor_off, monitor_on, sleep), all on the PC, or phone.
+ */
 data class Command(val type: String, val value: String, val label: String) {
+    /** what it opens, for "open" */
+    val target get() = if (type != "open") null else try { Shortcut.fromJson(JSONObject(value)) } catch (_: Exception) { null }
+    fun toJson(): JSONObject = JSONObject().put("type", type).put("value", value).put("label", label)
+
     companion object {
         val media = listOf("playpause" to "Play or pause", "mute" to "Mute or sound on", "volup" to "Volume up", "voldown" to "Volume down",
             "right" to "Forward 10 s", "left" to "Back 10 s", "next" to "Next", "prev" to "Previous", "fullscreen" to "Full screen")
@@ -24,6 +31,13 @@ data class Command(val type: String, val value: String, val label: String) {
         val keys = listOf("esc" to "Escape", "enter" to "Enter", "space" to "Space", "alt+tab" to "Switch app", "meta+d" to "Show desktop",
             "ctrl+c" to "Copy", "ctrl+v" to "Paste", "ctrl+z" to "Undo", "ctrl+w" to "Close tab", "ctrl+t" to "New tab")
             .map { Command("keys", it.first, it.second) }
+        fun fromJson(o: JSONObject) = Command(o.getString("type"), o.getString("value"), o.getString("label"))
+
+        val power = listOf("lock" to "Lock the PC", "monitor_off" to "Monitor off", "monitor_on" to "Monitor on", "sleep" to "Sleep").map { Command("power", it.first, it.second) }
+
+        /** Something of its own to open, that needn't be a shortcut. */
+        fun open(s: Shortcut) = Command("open", s.toJson(false).toString(), s.name)
+        fun say(text: String) = Command("say", text, text)
 
         val phone = listOf(Command("phone", "voice", "Voice command"))
 
@@ -44,7 +58,7 @@ enum class Strict(val label: String, val room: Float, val part: Float) {
 /** One gesture: a [hand] or a [face] (what moves and how far, from 0 to 1). */
 data class Gesture(
     val id: String, val name: String, val hand: HandPose? = null, val face: Map<String, Float> = emptyMap(), val command: Command? = null,
-    val hold: Int = 400, val strict: Strict = Strict.NORMAL, val repeat: Boolean = false, val on: Boolean = true
+    val hold: Int = HOLD, val strict: Strict = Strict.NORMAL, val repeat: Boolean = false, val on: Boolean = true
 ) {
     /** Closed eyes alone would also be every blink, so they take longer. */
     val holds get() = if (face["eyeL"] != null && face["eyeR"] != null) maxOf(hold, 800) else hold
@@ -55,10 +69,14 @@ data class Gesture(
                 .also { j -> h.direction?.let { j.put("direction", it.toDouble()) } })
         }
         if (face.isNotEmpty()) o.put("face", JSONObject().also { f -> face.forEach { (k, v) -> f.put(k, v.toDouble()) } })
-        command?.let { o.put("command", JSONObject().put("type", it.type).put("value", it.value).put("label", it.label)) }
+        command?.let { o.put("command", it.toJson()) }
     }
 
     companion object {
+        /** how long a gesture is held unless the person says otherwise, and the shortest that can be chosen (ms) */
+        const val HOLD = 500
+        const val SHORTEST = 100
+
         fun fromJson(o: JSONObject): Gesture? = try {
             val hand = o.optJSONObject("hand")?.let { h ->
                 val s = h.getJSONArray("shape"); val c = h.getJSONArray("counts")
@@ -67,7 +85,7 @@ data class Gesture(
             }
             val face = o.optJSONObject("face")?.let { f -> f.keys().asSequence().filter { k -> FaceControl.of(k) != null }.associateWith { f.getDouble(it).toFloat() } }.orEmpty()
             Gesture(o.getString("id"), o.getString("name"), hand, face,
-                o.optJSONObject("command")?.let { Command(it.getString("type"), it.getString("value"), it.getString("label")) },
+                o.optJSONObject("command")?.let { Command.fromJson(it) },
                 o.optInt("hold", 400), Strict.entries.firstOrNull { it.name == o.optString("strict") } ?: Strict.NORMAL, o.optBoolean("repeat"), o.optBoolean("on", true))
                 .takeIf { hand != null || face.isNotEmpty() }
         } catch (_: Exception) { null }
@@ -318,23 +336,45 @@ class OwnGestures(private val rig: HandRig) {
     }
 }
 
-/** The gestures that come with the app. They stay as they are; each one can be switched off. */
-class BuiltIn(val id: String, val name: String, val how: String, val hand: HandPose) {
+/** What can be set on a built-in gesture. [does]: null where it does what it always did. */
+data class Tune(val hold: Int, val every: Int, val speed: Float, val strict: Strict, val does: List<Command?>) {
+    fun toJson(): JSONObject = JSONObject().put("hold", hold).put("every", every).put("speed", speed.toDouble()).put("strict", strict.name)
+        .put("does", JSONArray(does.map { it?.toJson() ?: JSONObject.NULL }))
+
     companion object {
+        fun fromJson(o: JSONObject, d: Tune) = try {
+            val a = o.optJSONArray("does")
+            Tune(o.optInt("hold", d.hold).coerceIn(Gesture.SHORTEST, 3000), o.optInt("every", d.every), o.optDouble("speed", d.speed.toDouble()).toFloat().coerceIn(0.25f, 3f),
+                Strict.entries.firstOrNull { it.name == o.optString("strict") } ?: d.strict, d.does.indices.map { i -> a?.optJSONObject(i)?.let { Command.fromJson(it) } })
+        } catch (_: Exception) { d }
+    }
+}
+
+/**
+ * The gestures that come with the app. What each one does, how long it is held and how exact it has to be can be set ([Tune]).
+ * [parts]: what it does, one for each direction it knows. [hold]: ms, 0 when it works while it lasts; [every]: ms between repeats, 0 when it doesn't.
+ */
+class BuiltIn(val id: String, val name: String, val how: String, val hand: HandPose, val hold: Int, val parts: List<Pair<String, Command>> = emptyList(),
+              val every: Int = 0, val speeds: Boolean = false) {
+    val normal = Tune(hold, every, 1f, Strict.NORMAL, parts.map { null })
+
+    companion object {
+        fun of(id: String) = all.first { it.id == id }
+        private fun media(v: String) = Command.media.first { it.value == v }
         val PINCH_INDEX = HandShape(floatArrayOf(19f, 40f, 15f, 48f, 8f, 54f, 3f, 0f, 8f, 3f, -5f, 8f, 5f, -13f, 8f))
         val PINCH_MIDDLE = HandShape(floatArrayOf(10f, 37f, 18f, 5f, 5f, 8f, 51f, 12f, 54f, 3f, -5f, 8f, 5f, -13f, 8f))
         private fun h(up: String, direction: Float? = null, change: (HandShape) -> HandShape = { it }) = HandPose(change(HandShape.of(up)), direction = direction)
         private val thumb: (HandShape) -> HandShape = { it.with(0, 0, 32f).with(0, 1, 8f).with(0, 2, -25f) }
         val all = listOf(
-            BuiltIn("move", "Move the pointer", "Index finger up, the others closed. Move your hand.", h("01000")),
-            BuiltIn("click", "Click and drag", "Touch thumb and index finger together. Keep them together and move to drag.", h("11111") { PINCH_INDEX }),
-            BuiltIn("right", "Right click", "Touch thumb and middle finger together.", h("11111") { PINCH_MIDDLE }),
-            BuiltIn("scroll", "Scroll", "Index and middle finger up. Move them up or down.", h("01100")),
-            BuiltIn("play", "Play or pause", "Open palm, still for a moment.", h("11111")),
-            BuiltIn("skip", "Forward or back", "Fist with the thumb out, pointing right or left. Keep it for more.", h("10000", null, thumb)),
-            BuiltIn("full", "Full screen", "Make a fist for a moment, then open it.", h("00000")),
-            BuiltIn("volume", "Volume", "Fist with the thumb up or down, as long as you hold it.", h("10000", -90f, thumb)),
-            BuiltIn("mute", "Mute or sound on", "Index finger on your lips for a moment, like “shh”.", h("01000")),
+            BuiltIn("move", "Move the pointer", "Index finger up, the others closed. Move your hand.", h("01000"), 0, speeds = true),
+            BuiltIn("click", "Click and drag", "Touch thumb and index finger together. Keep them together and move to drag.", h("11111") { PINCH_INDEX }, 100, listOf("" to Command.mouse[0]), speeds = true),
+            BuiltIn("right", "Right click", "Touch thumb and middle finger together.", h("11111") { PINCH_MIDDLE }, 100, listOf("" to Command.mouse[2])),
+            BuiltIn("scroll", "Scroll", "Index and middle finger up. Move them up or down.", h("01100"), 0, speeds = true),
+            BuiltIn("play", "Play or pause", "Open palm, still for a moment.", h("11111"), 500, listOf("" to media("playpause"))),
+            BuiltIn("skip", "Forward or back", "Fist with the thumb out, pointing right or left. Keep it for more.", h("10000", null, thumb), 500, listOf("Thumb to the right" to media("right"), "Thumb to the left" to media("left")), 900),
+            BuiltIn("full", "Full screen", "Make a fist for a moment, then open it.", h("00000"), 500, listOf("" to media("fullscreen"))),
+            BuiltIn("volume", "Volume", "Fist with the thumb up or down, as long as you hold it.", h("10000", -90f, thumb), 500, listOf("Thumb up" to media("volup"), "Thumb down" to media("voldown")), 200),
+            BuiltIn("mute", "Mute or sound on", "Index finger on your lips for a moment, like “shh”.", h("01000"), 500, listOf("" to media("mute"))),
         )
 
         fun of(a: HandAction) = when (a) {
@@ -348,6 +388,9 @@ class BuiltIn(val id: String, val name: String, val how: String, val hand: HandP
             HandAction.VolumeUp, HandAction.VolumeDown -> "volume"
             HandAction.Mute -> "mute"
         }
+
+        /** which of its [parts] an action is */
+        fun part(a: HandAction) = if (a == HandAction.Back || a == HandAction.VolumeDown) 1 else 0
     }
 }
 
@@ -356,6 +399,11 @@ object GestureStore {
     var list by mutableStateOf(emptyList<Gesture>()); private set
     /** built-in gestures that are switched off */
     var off by mutableStateOf(emptySet<String>()); private set
+    /** what was changed about the built-in ones */
+    var tunes by mutableStateOf(emptyMap<String, Tune>()); private set
+    fun tune(id: String) = tunes[id] ?: BuiltIn.of(id).normal
+    /** what the person chose for a built-in gesture instead of what it always did, or null */
+    fun instead(a: HandAction): Command? = tunes[BuiltIn.of(a)]?.does?.getOrNull(BuiltIn.part(a))
     private var loaded = false
 
     private fun file(c: Context) = File(c.filesDir, "gestures.json")
@@ -368,11 +416,13 @@ object GestureStore {
             val a = o.getJSONArray("gestures")
             list = (0 until a.length()).mapNotNull { Gesture.fromJson(a.getJSONObject(it)) }
             off = o.optJSONArray("off")?.let { x -> (0 until x.length()).map { x.getString(it) }.toSet() }.orEmpty()
+            tunes = o.optJSONObject("tunes")?.let { t -> BuiltIn.all.filter { t.has(it.id) }.associate { it.id to Tune.fromJson(t.getJSONObject(it.id), it.normal) } }.orEmpty()
         } catch (_: Exception) { /* none yet */ }
     }
 
     private fun write(c: Context) {
         val o = JSONObject().put("gestures", JSONArray(list.map { it.toJson() })).put("off", JSONArray(off.toList()))
+            .put("tunes", JSONObject().also { t -> tunes.forEach { (k, v) -> t.put(k, v.toJson()) } })
         try {
             val t = File(c.filesDir, "gestures.json.new")
             t.writeText(o.toString()); t.renameTo(file(c))
@@ -383,6 +433,7 @@ object GestureStore {
     fun remove(c: Context, id: String) { list = list.filter { it.id != id }; write(c) }
     fun switch(c: Context, id: String, on: Boolean) { off = if (on) off - id else off + id; write(c) }
     fun builtInBack(c: Context) { off = emptySet(); write(c) }
+    fun tune(c: Context, id: String, t: Tune) { tunes = if (t == BuiltIn.of(id).normal) tunes - id else tunes + (id to t); write(c) }
     fun newId() = "g" + System.currentTimeMillis().toString(36)
 }
 
@@ -399,6 +450,9 @@ object CommandRunner {
             }
             "keys" -> PcClient.combo(c.value.split("+"))
             "shortcut" -> PcClient.shortcut(c.value)
+            "open" -> c.target?.let { PcClient.testShortcut(it) }
+            "say" -> PcClient.sendRaw(JSONObject().put("t", "voice_text").put("id", "gesture").put("s", c.value))
+            "power" -> PcClient.sendRaw(JSONObject().put("t", "power").put("a", c.value))
             "phone" -> PcClient.app?.let { VoiceTalk.open(it) }
         }
     }

@@ -20,6 +20,7 @@ class StudioActivity : ComponentActivity() {
     private var then: (() -> Unit)? = null
     private var shown by mutableStateOf(true)
     private var edited by mutableStateOf<Gesture?>(null)
+    private var builtIn by mutableStateOf<BuiltIn?>(null)
     private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         val go = then; then = null
         if (ok) go?.invoke()
@@ -43,9 +44,11 @@ class StudioActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             AppTheme {
-                val g = edited
-                if (g == null) GestureList(onBack = { finish() }, onOpen = { edited = it })
-                else GestureEditor(g, camera = { go -> if (CameraService.allowed(this)) go() else { then = go; ask.launch(Manifest.permission.CAMERA) } }, visible = shown) { edited = null }
+                val g = edited; val b = builtIn
+                val camera = { go: () -> Unit -> if (CameraService.allowed(this)) go() else { then = go; ask.launch(Manifest.permission.CAMERA) } }
+                if (g != null) GestureEditor(g, camera, visible = shown, instead = b) { edited = null; if (b != null && b.id in GestureStore.off) builtIn = null }
+                else if (b != null) BuiltInEditor(b, camera, visible = shown, onOwnShape = { edited = it }) { builtIn = null }
+                else GestureList(onBack = { finish() }, onOpen = { edited = it }, onBuiltIn = { builtIn = it })
             }
         }
     }

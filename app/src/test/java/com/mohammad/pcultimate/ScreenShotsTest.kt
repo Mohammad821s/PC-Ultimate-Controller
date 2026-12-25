@@ -8,6 +8,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.nativeCanvas
 import org.junit.Rule
 import org.junit.Test
@@ -176,6 +181,44 @@ class ScreenShotsTest {
         shot("s18_feel")
         rule.onNodeWithText("Save gesture").performClick()
         rule.runOnIdle { org.junit.Assert.assertEquals(listOf("Mute or sound on"), GestureStore.list.map { it.name }); GestureStore.remove(rule.activity, GestureStore.list[0].id) }
+    }
+
+    @Test fun builtInEditor() {
+        studio { BuiltInEditor(BuiltIn.of("click"), { it() }, onOwnShape = {}) {} }
+        shot("s22_builtin_does")
+        rule.onNodeWithText("Feel").performClick()
+        shot("s23_builtin_feel")
+        rule.onNodeWithText("Exact").performClick()
+        rule.runOnIdle { org.junit.Assert.assertEquals(Strict.EXACT, GestureStore.tune("click").strict) }
+        rule.onNodeWithText("Back to how it came").performScrollTo().performClick()
+        rule.runOnIdle { org.junit.Assert.assertTrue(GestureStore.tunes.isEmpty()) }
+    }
+
+    @Test fun builtInTwoWays() {
+        studio { BuiltInEditor(BuiltIn.of("skip"), { it() }, onOwnShape = {}) {} }
+        rule.onNodeWithText("Thumb to the left").performClick()
+        rule.onNodeWithText("Next").performScrollTo().performClick()
+        rule.runOnIdle { org.junit.Assert.assertEquals(listOf(null, "Next"), GestureStore.tune("skip").does.map { it?.label }) }
+        shot("s24_builtin_two")
+        rule.runOnIdle { GestureStore.tune(rule.activity, "skip", BuiltIn.of("skip").normal) }
+    }
+
+    @Test fun openAnything() {
+        setUp()
+        PcState.browsers = listOf(BrowserEntry("Google Chrome", "C:\\chrome.exe", listOf("Home", "Work"), listOf("me@example.com", "")), BrowserEntry("Microsoft Edge", "C:\\msedge.exe", listOf("Profile 1"), listOf("")))
+        rule.setContent { AppTheme { Column(Modifier.fillMaxSize().padding(18.dp)) { TargetFields(remember { TargetDraft(Shortcut("", "", "website", url = "youtube.com/@channel", profile = "Home", browser = "C:\\chrome.exe")) }, Modifier.weight(1f)) } } }
+        shot("s25_open")
+        PcState.browsers = emptyList()
+    }
+
+    @Test fun pairingCode() {
+        setUp()
+        var said: Boolean? = null
+        rule.setContent { AppTheme { PairDialog(remember { PairQuestion("482 915") { said = it } }) } }
+        rule.onNodeWithText("482 915").assertExists()
+        rule.onNodeWithText("Yes, the same").performClick()
+        rule.runOnIdle { org.junit.Assert.assertEquals(true, said) }
+        rule.onNodeWithText("Now choose Yes on your PC.").assertExists()
     }
 
     @Test fun faceEditor() {

@@ -45,6 +45,8 @@ data class Shortcut(
     val appId: String = "",
     val appName: String = "",
     val command: String = "",
+    /** how a website opens: "" in a tab, window, app (a window without tabs) or private */
+    val opens: String = "",
     val iconB64: String? = null,
     val icon: Bitmap? = null
 ) {
@@ -53,6 +55,7 @@ data class Shortcut(
         put("name", name); put("type", type)
         put("url", url); put("browser", browser); put("profile", profile)
         put("app_id", appId); put("app_name", appName); put("command", command)
+        if (opens.isNotEmpty()) put("opens", opens)
         if (includeIcon && iconB64 != null) put("icon", iconB64)
     }
 
@@ -62,7 +65,7 @@ data class Shortcut(
             return Shortcut(
                 id = j.optString("id"), name = j.optString("name"), type = j.optString("type"),
                 url = j.optString("url"), browser = j.optString("browser"), profile = j.optString("profile"),
-                appId = j.optString("app_id"), appName = j.optString("app_name"), command = j.optString("command"),
+                appId = j.optString("app_id"), appName = j.optString("app_name"), command = j.optString("command"), opens = j.optString("opens"),
                 iconB64 = b64, icon = b64?.let { decodeBitmap(it) }
             )
         }
@@ -70,7 +73,9 @@ data class Shortcut(
 }
 
 data class AppEntry(val name: String, val id: String)
-data class BrowserEntry(val name: String, val path: String, val profiles: List<String>)
+data class BrowserEntry(val name: String, val path: String, val profiles: List<String>, /** the account signed in to each profile, "" when none */ val accounts: List<String> = emptyList()) {
+    fun account(profile: String) = accounts.getOrNull(profiles.indexOf(profile)).orEmpty()
+}
 
 fun decodeBitmap(b64: String): Bitmap? = try {
     val bytes = Base64.decode(b64, Base64.DEFAULT)
@@ -425,7 +430,8 @@ object PcClient {
                     val o = arr.getJSONObject(it)
                     val profs = o.optJSONArray("profiles") ?: JSONArray()
                     BrowserEntry(o.optString("name"), o.optString("path"),
-                        (0 until profs.length()).map { i -> profs.getJSONObject(i).optString("name") })
+                        (0 until profs.length()).map { i -> profs.getJSONObject(i).optString("name") },
+                        (0 until profs.length()).map { i -> profs.getJSONObject(i).optString("account") })
                 }
                 main.post { PcState.browsers = items }
             }

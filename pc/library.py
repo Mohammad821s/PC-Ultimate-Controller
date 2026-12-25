@@ -46,7 +46,7 @@ def _chromium_profiles(exe_path):
         path = os.path.join(os.environ["LOCALAPPDATA"], *parts, "Local State")
         with open(path, encoding="utf-8") as f:
             cache = json.load(f)["profile"]["info_cache"]
-        return [{"dir": d, "name": (v.get("name") or d).strip()} for d, v in cache.items()]
+        return [{"dir": d, "name": (v.get("name") or d).strip(), "account": v.get("user_name") or ""} for d, v in cache.items()]
     except Exception:
         return []
 
@@ -342,6 +342,22 @@ class Shortcuts:
             self.save_config()
 
 
+def browser_args(browser, profile, url, opens=""):
+    """The browser's command line for a page. opens: "" in a tab, window, app (a window without tabs) or private."""
+    exe = os.path.basename(browser.replace("\\", "/")).lower()
+    if exe in CHROMIUM_DATA or profile:
+        private = "--inprivate" if exe == "msedge.exe" else "--incognito"
+        out = [browser] + ([f"--profile-directory={profile}"] if profile else [])
+        if opens == "app":
+            return out + [f"--app={url}"]
+        return out + {"window": ["--new-window"], "private": [private]}.get(opens, []) + [url]
+    if exe in ("firefox.exe", "librewolf.exe", "waterfox.exe"):
+        return [browser] + {"window": ["-new-window"], "app": ["-new-window"], "private": ["-private-window"]}.get(opens, []) + [url]
+    if exe in ("opera.exe", "launcher.exe"):
+        return [browser] + {"window": ["--new-window"], "app": ["--new-window"], "private": ["--private"]}.get(opens, []) + [url]
+    return [browser, url]
+
+
 def run(sc):
     """Opens a shortcut on the PC."""
     kind = sc.get("type")
@@ -353,12 +369,7 @@ def run(sc):
             url = "https://" + url
         browser = sc.get("browser") or ""
         if browser and os.path.exists(browser):
-            args = [browser]
-            prof = profile_dir(browser, sc.get("profile", ""))
-            if prof:
-                args.append(f"--profile-directory={prof}")
-            args.append(url)
-            subprocess.Popen(args)
+            subprocess.Popen(browser_args(browser, profile_dir(browser, sc.get("profile", "")), url, sc.get("opens", "")))
         else:
             os.startfile(url)
     elif kind == "app":

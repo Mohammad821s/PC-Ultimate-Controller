@@ -161,7 +161,7 @@ class CameraService : Service() {
     private var lookedAt = 0L
 
     // tracker thread only
-    private var gestures = HandCommands()
+    private var gestures = HandCommands { GestureStore.tune(it) }
     private var own: OwnGestures? = null
     private val expression = FaceReader()
     private var framing: Framing? = null
@@ -485,6 +485,8 @@ class CameraService : Service() {
         }
         // a command that waits for the connection would surprise later
         if (!PcClient.connected && !BtHid.active) { PcClient.connect(); return }
+        // the person chose something else for it
+        GestureStore.instead(what)?.let { if (what != HandAction.Drag) run(it); return }
         when (what) {
             is HandAction.Move -> {
                 goX += what.dx * AppSettings.sensitivity / 2f

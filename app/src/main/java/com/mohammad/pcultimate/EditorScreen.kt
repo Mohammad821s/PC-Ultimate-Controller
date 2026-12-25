@@ -51,40 +51,116 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
+/** Something on the PC to open: an app, a website or a command, while it is being chosen. */
+class TargetDraft(from: Shortcut?) {
+    var tab by mutableStateOf(from?.type ?: "app")
+    var name by mutableStateOf(from?.name ?: "")
+    var url by mutableStateOf(from?.url ?: "")
+    var browser by mutableStateOf(from?.browser ?: "")
+    var profile by mutableStateOf(from?.profile ?: "")
+    var opens by mutableStateOf(from?.opens ?: "")
+    var appId by mutableStateOf(from?.appId ?: "")
+    var appName by mutableStateOf(from?.appName ?: "")
+    var command by mutableStateOf(from?.command ?: "")
+
+    /** A name made from what it opens, for when none was given. */
+    val ownName get() = when (tab) {
+        "website" -> url.trim().removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
+            .let { u -> Regex("youtube\\.com/(@[^/?]+)").find(u)?.groupValues?.get(1) ?: u.substringBefore('?') }.take(40)
+        "app" -> appName
+        else -> command.trim().take(40)
+    }
+    val filled get() = when (tab) { "website" -> url.isNotBlank(); "app" -> appId.isNotBlank(); else -> command.isNotBlank() }
+
+    fun shortcut(id: String = "", icon: String? = null) = Shortcut(
+        id = id, name = name.trim().ifEmpty { ownName }, type = tab,
+        url = if (tab == "website") url.trim() else "", browser = if (tab == "website") browser else "",
+        profile = if (tab == "website") profile else "", opens = if (tab == "website") opens else "",
+        appId = if (tab == "app") appId else "", appName = if (tab == "app") appName else "",
+        command = if (tab == "command") command.trim() else "", iconB64 = icon)
+}
+
+/** The fields for [d], filling what [modifier] leaves. */
+@Composable
+fun TargetFields(d: TargetDraft, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { PcClient.requestApps(); PcClient.requestBrowsers() }
+    // pick Chrome (or the first browser) for new websites
+    LaunchedEffect(PcState.browsers) {
+        if (d.browser.isEmpty() && PcState.browsers.isNotEmpty())
+            d.browser = (PcState.browsers.firstOrNull { it.path.lowercase().endsWith("chrome.exe") } ?: PcState.browsers.first()).path
+    }
+    @Composable fun small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        when (d.tab) {
+            "app" -> {
+                Field("Name", d.name) { d.name = it }
+                Field("Search apps on ${PcState.pcName.ifBlank { "your PC" }}", query) { query = it }
+                val list = PcState.apps.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+                if (PcState.apps.isEmpty()) small(if (PcState.connected) "Loading apps from your PC…" else "Connect to your PC to see its apps")
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(cs.surface)) {
+                    items(list, key = { it.id }) { a ->
+                        val selected = a.id == d.appId
+                        Row(
+                            Modifier.fillMaxWidth().combinedClickableCompat {
+                                if (d.name.isBlank() || d.name == d.appName) d.name = a.name
+                                d.appId = a.id; d.appName = a.name
+                            }.background(if (selected) cs.primaryContainer else Color.Transparent).padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(a.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = cs.primary)
+                        }
+                    }
+                }
+            }
+            "website" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                @Composable fun <T> twos(all: List<T>, each: @Composable (T, Modifier) -> Unit) = all.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { each(it, Modifier.weight(1f)) }; if (row.size == 1) Box(Modifier.weight(1f)) }
+                }
+                Field("Name", d.name) { d.name = it }
+                Field("Web address", d.url, placeholder = "youtube.com/@channel") { d.url = it }
+                small("Any page works: a channel, a playlist, a series or a folder in your drive. Open it on any device and copy its address.")
+                small("Browser")
+                if (PcState.browsers.isEmpty()) small(if (PcState.connected) "Looking for browsers…" else "Connect to your PC to pick a browser")
+                twos(PcState.browsers) { b, m -> Choice(b.name, b.path == d.browser, m) { d.browser = b.path; d.profile = "" } }
+                val b = PcState.browsers.firstOrNull { it.path == d.browser }
+                if (b != null && b.profiles.isNotEmpty()) {
+                    small("Account. Each one is a profile of this browser on your PC, with its own sign-ins")
+                    b.profiles.forEach { p ->
+                        val who = b.account(p)
+                        Choice(if (who.isEmpty()) p else "$p, $who", p == d.profile, Modifier.fillMaxWidth()) { d.profile = if (d.profile == p) "" else p }
+                    }
+                }
+                small("Open it in")
+                twos(listOf("" to "A tab", "window" to "A new window", "app" to "A window without tabs", "private" to "A private window")) { (k, n), m -> Choice(n, d.opens == k, m) { d.opens = k } }
+            }
+            else -> {
+                Field("Name", d.name) { d.name = it }
+                Field("Command or link", d.command, placeholder = "e.g. notepad.exe or steam://open/games", singleLine = false) { d.command = it }
+                small("Runs on your PC exactly as typed. Links like steam:// or com.epicgames.launcher:// open their app.")
+            }
+        }
+    }
+}
+
 @Composable
 fun EditorScreen(existing: Shortcut?, onDone: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
-    var tab by remember { mutableStateOf(existing?.type ?: "app") }
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var url by remember { mutableStateOf(existing?.url ?: "") }
-    var browser by remember { mutableStateOf(existing?.browser ?: "") }
-    var profile by remember { mutableStateOf(existing?.profile ?: "") }
-    var appId by remember { mutableStateOf(existing?.appId ?: "") }
-    var appName by remember { mutableStateOf(existing?.appName ?: "") }
-    var command by remember { mutableStateOf(existing?.command ?: "") }
+    val d = remember { TargetDraft(existing) }
     var iconB64 by remember { mutableStateOf<String?>(null) }
     var iconBmp by remember { mutableStateOf<Bitmap?>(existing?.icon) }
     var customIcon by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        PcClient.requestApps()
-        PcClient.requestBrowsers()
-        PcState.lastSavedId = ""
-    }
-    // pick Chrome (or the first browser) for new website shortcuts
-    LaunchedEffect(PcState.browsers) {
-        if (browser.isEmpty() && PcState.browsers.isNotEmpty()) {
-            browser = (PcState.browsers.firstOrNull { it.path.lowercase().endsWith("chrome.exe") } ?: PcState.browsers.first()).path
-        }
-    }
+    LaunchedEffect(Unit) { PcState.lastSavedId = "" }
     // site icon follows the address, unless the user picked their own
-    LaunchedEffect(url, tab) {
-        if (tab != "website" || customIcon || url.length < 4) return@LaunchedEffect
+    LaunchedEffect(d.url, d.tab) {
+        if (d.tab != "website" || customIcon || d.url.length < 4) return@LaunchedEffect
         delay(700)
-        val b64 = withContext(Dispatchers.IO) { PcClient.fetchFavicon(url) }
+        val b64 = withContext(Dispatchers.IO) { PcClient.fetchFavicon(d.url) }
         if (b64 != null) { iconB64 = b64; iconBmp = decodeBitmap(b64) }
     }
     LaunchedEffect(PcState.lastSavedId) { if (saving && PcState.lastSavedId.isNotEmpty()) onDone() }
@@ -103,19 +179,7 @@ fun EditorScreen(existing: Shortcut?, onDone: () -> Unit) {
         }
     }
 
-    fun current() = Shortcut(
-        id = existing?.id ?: "", name = name.trim(), type = tab,
-        url = if (tab == "website") url.trim() else "", browser = if (tab == "website") browser else "",
-        profile = if (tab == "website") profile else "",
-        appId = if (tab == "app") appId else "", appName = if (tab == "app") appName else "",
-        command = if (tab == "command") command.trim() else "", iconB64 = iconB64
-    )
-    val valid = name.isNotBlank() && when (tab) {
-        "website" -> url.isNotBlank()
-        "app" -> appId.isNotBlank()
-        else -> command.isNotBlank()
-    }
-
+    fun current() = d.shortcut(existing?.id ?: "", iconB64)
     Column(
         Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().imePadding().page()
             .padding(horizontal = 18.dp, vertical = 12.dp),
@@ -131,22 +195,23 @@ fun EditorScreen(existing: Shortcut?, onDone: () -> Unit) {
             }
         }
 
-        Segmented(listOf("app" to "App", "website" to "Website", "command" to "Command"), tab) {
-            tab = it
+        Segmented(TARGETS, d.tab) {
+            d.tab = it
             if (!customIcon) { iconB64 = null; iconBmp = existing?.takeIf { e -> e.type == it }?.icon }
         }
 
         Surface(color = cs.surface, shape = RoundedCornerShape(20.dp)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                ShortcutIcon(Shortcut("", name.ifBlank { "?" }, tab, icon = iconBmp))
+                val shown = d.name.ifBlank { d.ownName }
+                ShortcutIcon(Shortcut("", shown.ifBlank { "?" }, d.tab, icon = iconBmp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(name.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(shown.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         when {
                             customIcon -> "Your own icon"
-                            tab == "app" -> "Icon comes from your PC"
-                            tab == "website" && iconBmp != null -> "Site icon found automatically"
-                            tab == "website" -> "Site icon appears once the address is in"
+                            d.tab == "app" -> "Icon comes from your PC"
+                            d.tab == "website" && iconBmp != null -> "Site icon found automatically"
+                            d.tab == "website" -> "Site icon appears once the address is in"
                             else -> "Pick an icon if you like"
                         },
                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
@@ -156,79 +221,43 @@ fun EditorScreen(existing: Shortcut?, onDone: () -> Unit) {
             }
         }
 
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            when (tab) {
-                "app" -> {
-                    Field("Name", name) { name = it }
-                    Field("Search apps on ${PcState.pcName.ifBlank { "your PC" }}", query) { query = it }
-                    val list = PcState.apps.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
-                    if (PcState.apps.isEmpty()) {
-                        Text(if (PcState.connected) "Loading apps from your PC…" else "Connect to your PC to see its apps",
-                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                    }
-                    LazyColumn(
-                        Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(cs.surface)
-                    ) {
-                        items(list, key = { it.id }) { a ->
-                            val selected = a.id == appId
-                            Row(
-                                Modifier.fillMaxWidth().combinedClickableCompat {
-                                    if (name.isBlank() || name == appName) name = a.name
-                                    appId = a.id; appName = a.name
-                                }.background(if (selected) cs.primaryContainer else Color.Transparent)
-                                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(a.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = cs.primary)
-                            }
-                        }
-                    }
-                }
-                "website" -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Field("Name", name) { name = it }
-                    Field("Web address", url, placeholder = "netflix.com") { url = it }
-                    Text("Open with, found on ${PcState.pcName.ifBlank { "your PC" }}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                    if (PcState.browsers.isEmpty()) {
-                        Text(if (PcState.connected) "Looking for browsers…" else "Connect to your PC to pick a browser",
-                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                    }
-                    PcState.browsers.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { b -> Choice(b.name, b.path == browser, Modifier.weight(1f)) { browser = b.path; profile = "" } }
-                            if (row.size == 1) Box(Modifier.weight(1f))
-                        }
-                    }
-                    val profiles = PcState.browsers.firstOrNull { it.path == browser }?.profiles.orEmpty()
-                    if (profiles.size > 1) {
-                        Text("Profile", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        profiles.chunked(2).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { p -> Choice(p, p == profile, Modifier.weight(1f)) { profile = p } }
-                                if (row.size == 1) Box(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-                else -> {
-                    Field("Name", name) { name = it }
-                    Field("Command or link", command, placeholder = "e.g. notepad.exe or steam://open/games", singleLine = false) { command = it }
-                    Text("Runs on your PC exactly as typed. Links like steam:// or com.epicgames.launcher:// open their app.",
-                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                }
-            }
-        }
+        TargetFields(d, Modifier.weight(1f))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
-                onClick = { PcClient.testShortcut(current()) }, enabled = valid && PcState.connected,
+                onClick = { PcClient.testShortcut(current()) }, enabled = d.filled && PcState.connected,
                 modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)
             ) { Text("Test on PC") }
             Button(
-                onClick = { saving = true; PcClient.saveShortcut(current()) }, enabled = valid && PcState.connected && !saving,
+                onClick = { saving = true; PcClient.saveShortcut(current()) }, enabled = d.filled && PcState.connected && !saving,
                 modifier = Modifier.weight(2f).height(52.dp), shape = RoundedCornerShape(16.dp)
             ) { Text(if (saving) "Saving…" else "Save shortcut") }
+        }
+    }
+}
+
+private val TARGETS = listOf("app" to "App", "website" to "Website", "command" to "Command")
+
+/** Chooses something to open for a gesture, over the whole screen. */
+@Composable
+fun TargetDialog(from: Shortcut?, tab: String, onCancel: () -> Unit, onPick: (Shortcut) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val d = remember { TargetDraft(from).also { if (from == null) it.tab = tab } }
+    androidx.compose.ui.window.Dialog(onCancel, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().imePadding().page().padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconTile(R.drawable.ic_arrow_back, "Back", onClick = onCancel)
+                Text("Open on your PC", style = MaterialTheme.typography.titleLarge)
+            }
+            Segmented(TARGETS, d.tab) { d.tab = it }
+            TargetFields(d, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { PcClient.testShortcut(d.shortcut()) }, enabled = d.filled && PcState.connected, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)) { Text("Test on PC") }
+                Button(onClick = { onPick(d.shortcut()) }, enabled = d.filled, modifier = Modifier.weight(2f).height(52.dp), shape = RoundedCornerShape(16.dp)) { Text("Use this") }
+            }
         }
     }
 }

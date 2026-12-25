@@ -118,6 +118,29 @@ class GesturesTest {
         assertEquals(listOf("w"), play(listOf(wink, both), 800, f - "smileL", OwnGestures(rig), 1000))
     }
 
+    @Test fun builtInOnesCanBeChanged() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        GestureStore.load(c)
+        assertNull(GestureStore.instead(HandAction.VolumeUp))
+        val page = Shortcut("", "Channel", "website", url = "https://www.youtube.com/@name", browser = "C:\\x\\chrome.exe", profile = "Work", opens = "app")
+        val t = BuiltIn.of("volume").normal.copy(hold = 100, every = 0, strict = Strict.EXACT, does = listOf(Command.open(page), null))
+        GestureStore.tune(c, "volume", t)
+        assertEquals("Channel", GestureStore.instead(HandAction.VolumeUp)!!.label)
+        assertNull(GestureStore.instead(HandAction.VolumeDown))
+        // as it is written down and read again
+        val back = Tune.fromJson(org.json.JSONObject(t.toJson().toString()), BuiltIn.of("volume").normal)
+        assertEquals(t, back)
+        val s = back.does[0]!!.target!!
+        assertEquals(listOf("website", page.url, page.browser, "Work", "app"), listOf(s.type, s.url, s.browser, s.profile, s.opens))
+        GestureStore.tune(c, "volume", BuiltIn.of("volume").normal)
+        assertTrue(GestureStore.tunes.isEmpty())
+        // every new gesture is held for half a second; a tenth is the least
+        assertEquals(500, Gesture("", "").hold); assertEquals(100, Gesture.SHORTEST)
+        assertTrue(BuiltIn.all.filter { it.hold > 0 && it.id != "click" && it.id != "right" }.all { it.hold == 500 })
+        assertEquals("@name", TargetDraft(page.copy(name = "")).ownName)
+        assertEquals("netflix.com", TargetDraft(Shortcut("", "", "website", url = "https://www.netflix.com/")).ownName)
+    }
+
     @Test fun repeatsOnlyWhenAsked() {
         val rock = Gesture("r", "Rock", HandPose(real.getValue("rock").shape.limited()), command = Command.media[2])
         val o = OwnGestures(rig)

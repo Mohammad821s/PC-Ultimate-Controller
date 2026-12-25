@@ -45,7 +45,7 @@ val FINGERS = listOf("Thumb", "Index", "Middle", "Ring", "Little")
 // ---------------------------------------------------------------- the list
 
 @Composable
-fun GestureList(onBack: () -> Unit, onOpen: (Gesture) -> Unit) {
+fun GestureList(onBack: () -> Unit, onOpen: (Gesture) -> Unit, onBuiltIn: (BuiltIn) -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val c = LocalContext.current
     Column(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().page().padding(horizontal = 18.dp)) {
@@ -84,7 +84,7 @@ fun GestureList(onBack: () -> Unit, onOpen: (Gesture) -> Unit) {
                         style = MaterialTheme.typography.labelLarge, color = cs.primary)
                 }
                 Group {
-                    BuiltIn.all.forEach { b -> Line(StageLook.scene(Thumbs.hand(b.hand)), R.drawable.ic_hand, b.name, b.how, b.id !in GestureStore.off, { GestureStore.switch(c, b.id, it) }, null) }
+                    BuiltIn.all.forEach { b -> Line(StageLook.scene(Thumbs.hand(b.hand)), R.drawable.ic_hand, b.name, builtInLine(b), b.id !in GestureStore.off, { GestureStore.switch(c, b.id, it) }) { onBuiltIn(b) } }
                 }
             }
         }
@@ -135,7 +135,7 @@ class Draft(private val from: Gesture) {
     var strict by mutableStateOf(from.strict)
     var repeat by mutableStateOf(from.repeat)
     /** something was shaped or copied */
-    val shaped get() = if (isHand) !isNew || hand != from.hand else face.isNotEmpty()
+    val shaped get() = if (isHand) !isNew || hand != from.hand || from.command != null else face.isNotEmpty()
 
     fun gesture() = Gesture(from.id, name.trim().ifEmpty { command?.label.orEmpty() }, hand.takeIf { isHand }, if (isHand) emptyMap() else face, command, hold, strict, repeat, from.on)
     val changed get() = gesture() != from && (shaped || command != null)
@@ -161,7 +161,7 @@ class Draft(private val from: Gesture) {
 private enum class Live { OFF, COPY, TRY }
 
 @Composable
-fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean = true, onDone: () -> Unit) {
+fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean = true, /** the built-in gesture this one takes over from */ instead: BuiltIn? = null, onDone: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val c = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -231,7 +231,7 @@ fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean 
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             IconTile(R.drawable.ic_arrow_back, "Back") { leave() }
-            Text(if (d.isNew) (if (d.isHand) "New hand gesture" else "New face gesture") else from.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (instead != null) "Your own “${instead.name}”" else if (d.isNew) (if (d.isHand) "New hand gesture" else "New face gesture") else from.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!d.isNew) TextButton({ asking = "delete" }) { Text("Delete", color = Color(0xFFE5534B)) }
         }
 
@@ -284,7 +284,7 @@ fun GestureEditor(from: Gesture, camera: (() -> Unit) -> Unit, visible: Boolean 
         val ready = d.shaped && d.command != null
         Button(
             onClick = {
-                if (ready) { GestureStore.put(c, d.gesture().let { if (it.id.isEmpty()) it.copy(id = GestureStore.newId()) else it }); onDone() }
+                if (ready) { GestureStore.put(c, d.gesture().let { if (it.id.isEmpty()) it.copy(id = GestureStore.newId()) else it }); if (instead != null) GestureStore.switch(c, instead.id, false); onDone() }
                 else tab = "does"
             },
             enabled = d.shaped, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)
@@ -468,10 +468,28 @@ private fun DoesPanel(now: Command?, onPick: (Command) -> Unit) {
             list.forEach { c -> Pick(c.label, now?.type == c.type && now.value == c.value) { onPick(c) } }
         }
     }
-    group("Speaking", Command.phone)
     group("Playing", Command.media)
+    // something of its own: any page, app or command, not only the shortcuts
+    var opening by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Open on your PC", style = MaterialTheme.typography.labelLarge)
+        val target = now?.target
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("website" to "A website or channel", "app" to "An app", "command" to "A command").forEach { (k, n) -> Pick(n, target?.type == k) { opening = k } }
+        }
+        if (target != null) Text("Opens ${target.name}" + (if (target.profile.isNotEmpty()) " as ${target.profile}" else ""), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    }
+    if (opening.isNotEmpty()) TargetDialog(now?.target?.takeIf { it.type == opening }, opening, { opening = "" }) { onPick(Command.open(it)); opening = "" }
+    if (PcState.canVoice || now?.type == "say") Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("In your own words", style = MaterialTheme.typography.labelLarge)
+        var words by remember { mutableStateOf(now?.takeIf { it.type == "say" }?.value.orEmpty()) }
+        Field("What should your PC do?", words, placeholder = "open YouTube and full screen") { words = it; if (it.isNotBlank()) onPick(Command.say(it.trim())) }
+        Text("Works like a voice command, with one step or several.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    }
+    group("Speaking", Command.phone)
     if (PcState.shortcuts.isNotEmpty()) group("Your shortcuts", PcState.shortcuts.map { Command("shortcut", it.id, it.name) })
     group("Mouse", Command.mouse)
+    group("Your PC", Command.power)
     group("Keyboard", Command.keys)
 
     // any other key
@@ -499,21 +517,127 @@ private fun DoesPanel(now: Command?, onPick: (Command) -> Unit) {
     }
 }
 
+/** 0.1 s to 2 s, in steps of 0.05. */
+@Composable
+private fun HoldFor(ms: Int, label: String = "Hold it for", onChange: (Int) -> Unit) =
+    Amount(label, ms / 1000f, Gesture.SHORTEST / 1000f..2f, String.format(Locale.US, if (ms % 100 == 0) "%.1f s" else "%.2f s", ms / 1000f)) { onChange((it * 20).roundToInt() * 50) }
+
+@Composable
+private fun Exactness(now: Strict, about: String, onChange: (Strict) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("How exact it has to be", style = MaterialTheme.typography.labelLarge)
+    Segmented(Strict.entries.map { it.name to it.label }, now.name) { onChange(Strict.valueOf(it)) }
+    Text(when (now) {
+        Strict.EASY -> "Works with a rough version. It may also start by accident."
+        Strict.NORMAL -> "Works when it clearly looks like this."
+        Strict.EXACT -> "Only this exact $about, not more and not less."
+    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @Composable
 private fun FeelPanel(d: Draft) {
-    val cs = MaterialTheme.colorScheme
     Field("Name", d.name, d.command?.label.orEmpty()) { d.name = it }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("How exact it has to be", style = MaterialTheme.typography.labelLarge)
-        Segmented(Strict.entries.map { it.name to it.label }, d.strict.name) { d.strict = Strict.valueOf(it) }
-        Text(when (d.strict) {
-            Strict.EASY -> "Works with a rough version. It may also start by accident."
-            Strict.NORMAL -> "Works when it clearly looks like this."
-            Strict.EXACT -> "Only this exact ${if (d.isHand) "pose" else "expression"}, not more and not less."
-        }, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-    }
-    Amount("Hold it for", d.hold / 1000f, 0.2f..1.6f, String.format(Locale.US, "%.1f s", d.hold / 1000f)) { d.hold = (it * 20).roundToInt() * 50 }
+    Exactness(d.strict, if (d.isHand) "pose" else "expression") { d.strict = it }
+    HoldFor(d.hold) { d.hold = it }
     ToggleRow("Repeat while I hold it", "Good for volume, scrolling or skipping", d.repeat) { d.repeat = it }
+}
+
+// ---------------------------------------------------------------- a built-in gesture
+
+/** What it does now, in a line, with what was changed. */
+private fun builtInLine(b: BuiltIn): String {
+    val t = GestureStore.tune(b.id)
+    val own = t.does.mapNotNull { it?.label }
+    return if (own.isEmpty()) b.how else b.how.substringBefore(". ").trimEnd('.') + ". Yours: ${own.joinToString(", ")}"
+}
+
+/** Everything about a gesture that came with the app: what it does, how long, how exact, how fast, and trying it. */
+@Composable
+fun BuiltInEditor(b: BuiltIn, camera: (() -> Unit) -> Unit, visible: Boolean = true, onOwnShape: (Gesture) -> Unit, onDone: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val c = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val t = GestureStore.tune(b.id)
+    fun set(x: Tune) = GestureStore.tune(c, b.id, x)
+    var tab by remember { mutableStateOf(if (b.parts.isEmpty()) "feel" else "does") }
+    var part by remember { mutableIntStateOf(0) }
+    var trying by remember { mutableStateOf(false) }
+    var seen by remember { mutableStateOf<LiveView?>(null) }
+    var yaw by remember { mutableFloatStateOf(-16f) }
+    var pitch by remember { mutableFloatStateOf(6f) }
+    BackHandler { if (trying) trying = false else onDone() }
+    LaunchedEffect(visible) { if (!visible) trying = false }
+    if (trying) DisposableEffect(Unit) {
+        seen = LiveView("Show your hand to the front camera")
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val eyes = BuiltInEyes(c, b)
+        var open = true
+        lateinit var cam: StudyCamera
+        cam = StudyCamera(c, false, { s ->
+            val v = eyes.next(s, cam.front)
+            main.post { if (open) { seen = v; if (v.fired) haptic.performHapticFeedback(HapticFeedbackType.LongPress) } }
+        }, { why -> if (open) { trying = false; android.widget.Toast.makeText(c, why, android.widget.Toast.LENGTH_LONG).show() } })
+        cam.open()
+        onDispose { open = false; cam.close(); seen = null }
+    }
+    val v = seen
+    Column(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 18.dp).padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconTile(R.drawable.ic_arrow_back, "Back") { onDone() }
+            Text(b.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Switch(b.id !in GestureStore.off, { GestureStore.switch(c, b.id, it) }, Modifier.semantics { contentDescription = b.name })
+        }
+        val stage: @Composable (Modifier) -> Unit = { room ->
+            Box(room.clip(RoundedCornerShape(24.dp)).background(StageLook.back)) {
+                Stage(StageLook.scene(if (v != null) Scene(hand = v.shape ?: HandShape.OPEN, lit = v.lit, mirror = v.mirror, turn = v.turn, yaw = 0f, pitch = 0f)
+                    else Thumbs.hand(b.hand).copy(yaw = yaw, pitch = pitch)).copy(raise = 0.09f), emptyList(), Modifier.fillMaxSize(),
+                    onTurn = { x, y -> if (!trying) { yaw -= x; pitch = (pitch + y).coerceIn(-60f, 60f) } }, onGrab = {}, onPull = { _, _, _ -> })
+                if (v != null) LiveStatus(v, true, "", Modifier.align(Alignment.TopCenter).padding(12.dp))
+                Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (trying) StageButton(R.drawable.ic_close, "Done", false) { trying = false }
+                    else {
+                        StageButton(R.drawable.ic_play, "Try it", true) { camera { trying = true } }
+                        if (b.parts.size == 1 && b.id != "mute" && b.id != "full") StageButton(R.drawable.ic_hand, "Change its shape", false) {
+                            onOwnShape(Gesture("", t.does[0]?.label ?: b.name, b.hand.copy(direction = null), command = t.does[0] ?: b.parts[0].second, hold = t.hold, strict = t.strict))
+                        }
+                    }
+                }
+            }
+        }
+        val sheet: @Composable ColumnScope.(Modifier) -> Unit = { room ->
+            Text(b.how, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (b.parts.isNotEmpty()) Segmented(listOf("does" to "What it does", "feel" to "Feel"), tab) { tab = it }
+            Column(room.verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (tab == "does") {
+                    if (b.parts.size > 1) Segmented(b.parts.indices.map { "$it" to b.parts[it].first }, "$part") { part = it.toInt() }
+                    val usual = b.parts[part].second
+                    val now = t.does.getOrNull(part)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Now: ${(now ?: usual).label}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        if (now != null) Small("Use the original") { set(t.copy(does = t.does.mapIndexed { i, x -> if (i == part) null else x })) }
+                    }
+                    if (b.id == "click" && now != null) Text("With another action it no longer drags.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    key(part) { DoesPanel(now ?: usual) { x -> set(t.copy(does = t.does.mapIndexed { i, o -> if (i == part) x.takeIf { it != usual } else o })) } }
+                } else {
+                    if (b.hold > 0) HoldFor(t.hold, if (b.id == "full") "Hold the fist for" else "Hold it for") { set(t.copy(hold = it)) }
+                    if (b.every > 0) {
+                        ToggleRow("Repeat while I hold it", "It goes on until you let go", t.every > 0) { set(t.copy(every = if (it) b.every else 0)) }
+                        if (t.every > 0) Amount("Again every", t.every / 1000f, 0.1f..2f, String.format(Locale.US, "%.2f s", t.every / 1000f)) { set(t.copy(every = (it * 20).roundToInt() * 50)) }
+                    }
+                    if (b.speeds) Amount(if (b.id == "scroll") "Scrolling speed" else if (b.id == "click") "Speed while dragging" else "Pointer speed", t.speed, 0.25f..3f, String.format(Locale.US, "%.2fx", t.speed)) { set(t.copy(speed = (it * 20).roundToInt() / 20f)) }
+                    if (b.id != "mute") Exactness(t.strict, "pose") { set(t.copy(strict = it)) }
+                    if (t != b.normal) Small("Back to how it came") { set(b.normal) }
+                }
+            }
+        }
+        if (wide()) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            stage(Modifier.weight(1.2f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) { sheet(Modifier.weight(1f).fillMaxWidth()) }
+        } else {
+            stage(Modifier.weight(1f).fillMaxWidth())
+            sheet(Modifier.fillMaxWidth().height(330.dp))
+        }
+    }
 }
 
 // ---------------------------------------------------------------- moving the model with a finger
@@ -663,5 +787,43 @@ internal class LiveEyes(c: android.content.Context, private val isHand: Boolean,
             if ((f[k] ?: 0f) >= test.face.getValue(k) * test.strict.part && c.other != null) "Keep the other side relaxed" else "More: ${c.label.replaceFirstChar { it.lowercase() }}"
         }
         return LiveView(say, since(s.at, good), lit = Thumbs.lights(test.face.mapValues { (k, _) -> f[k] ?: 0f }.filterValues { it > 0.1f }), moving = shown, fired = fired, hits = hits)
+    }
+}
+
+/** Trying a built-in gesture: the same logic the camera uses, on the virtual hand, with nothing sent to the PC. */
+internal class BuiltInEyes(c: android.content.Context, private val b: BuiltIn) {
+    private val home = HandRig.read(Models.get(c).rig.pose(HandShape.OPEN).landmarks).turn
+    private val logic = HandCommands { GestureStore.tune(it) }
+    private var hits = 0
+    private var last: LiveView? = null
+    private var lost = 0L
+    private var say = ""
+    private var until = 0L
+
+    fun next(s: Seen, front: Boolean): LiveView {
+        val h = s.hand?.read
+        val did = logic.next(s.at, s.hand?.joints, s.aspect, s.hand?.gesture.orEmpty(), s.hand?.score ?: 0f, front, s.hand?.world, s.face?.mouth).filter { BuiltIn.of(it) == b.id }
+        // letting the button go is the end of the same click
+        val fired = did.any { it != HandAction.Release && it != HandAction.Drag }
+        if (fired && did.none { it is HandAction.Move || it is HandAction.Scroll }) hits++
+        if (did.isNotEmpty()) {
+            val part = b.parts.getOrNull(BuiltIn.part(did.last()))
+            say = when (did.last()) {
+                is HandAction.Move -> "Moving"; is HandAction.Scroll -> "Scrolling"; HandAction.Drag -> "Dragging"
+                else -> GestureStore.tune(b.id).does.getOrNull(BuiltIn.part(did.last()))?.label ?: part?.second?.label ?: b.name
+            }
+            until = s.at + 700
+        }
+        val text = if (s.at < until) say else b.how
+        val v = if (h == null) {
+            if (lost == 0L) lost = s.at
+            last?.takeIf { s.at - lost < 250 }?.let { LiveView(text, 0f, it.shape, it.turn, it.mirror, it.lit, hits = hits) } ?: LiveView("Show your hand to the ${if (front) "front" else "back"} camera", hits = hits)
+        } else {
+            lost = 0
+            LiveView(text, 0f, h.shape.limited(), h.turn * home.back, front != s.hand!!.left, List(5) { if (s.at < until) 1f else 0.25f },
+                fired = fired && did.none { it is HandAction.Move || it is HandAction.Scroll }, hits = hits)
+        }
+        last = v
+        return v
     }
 }
