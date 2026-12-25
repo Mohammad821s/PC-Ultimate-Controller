@@ -61,6 +61,13 @@ class PlayActivity : Game(), PcClient.Listener {
         prefConfig.enablePerfOverlay = stats == "full"
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // the size change puts the on-screen buttons back on top
+        if (menu != null) setOnScreenController(false)
+        if (::layer.isInitialized) layer.bringToFront()
+    }
+
     override fun onStart() { super.onStart(); PcClient.listeners.add(this); if (!PcClient.connected) PcClient.connect() }
     override fun onStop() { PcClient.listeners.remove(this); super.onStop() }
 
@@ -108,6 +115,8 @@ class PlayActivity : Game(), PcClient.Listener {
 
     private fun openMenu() {
         setInputGrabState(false)
+        setOnScreenController(false)      // its buttons would sit on top of the menu
+        layer.bringToFront()
         val shade = FrameLayout(this).apply {
             setBackgroundColor(0x66000000); isClickable = true; setOnClickListener { closeMenu() }
         }
@@ -122,7 +131,7 @@ class PlayActivity : Game(), PcClient.Listener {
             keep { it.copy(touch = if (prefConfig.touchscreenTrackpad) "pad" else "touch") }; redraw()
         })
         list.addView(item(R.drawable.ic_game, "Buttons on the screen", if (settings.buttons) "On" else "Off") {
-            keep { it.copy(buttons = !it.buttons) }; setOnScreenController(settings.buttons); redraw()
+            keep { it.copy(buttons = !it.buttons) }; redraw()
         })
         list.addView(item(R.drawable.ic_lines, "Numbers", when (stats) { "line" -> "One line"; "full" -> "Everything"; else -> "Off" }) {
             stats = when (stats) { "off" -> "line"; "line" -> "full"; else -> "off" }
@@ -145,6 +154,7 @@ class PlayActivity : Game(), PcClient.Listener {
         val m = menu ?: return
         menu = null
         if (now) layer.removeView(m) else m.animate().alpha(0f).setDuration(110).withEndAction { layer.removeView(m) }.start()
+        if (!now) { setOnScreenController(settings.buttons); layer.bringToFront() }
         streamView.requestFocus()
         if (connected) { setInputGrabState(true); hideSystemUi(200) }
     }

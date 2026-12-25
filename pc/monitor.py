@@ -6,6 +6,7 @@ turns it back on.
 """
 import ctypes
 import sys
+import threading
 import time
 from ctypes import wintypes
 
@@ -59,10 +60,30 @@ class Ddc:
         return False
 
     def wake(self):
-        # for a monitor that only comes back when the picture signal does
+        # brings back a picture signal that Windows has stopped
         ctypes.windll.user32.SendNotifyMessageW(0xFFFF, 0x0112, 0xF170, -1)
         ctypes.windll.user32.mouse_event(1, 1, 0, 0, 0)
         ctypes.windll.user32.mouse_event(1, -1, 0, 0, 0)
+
+    def sleep(self):
+        ctypes.windll.user32.SendNotifyMessageW(0xFFFF, 0x0112, 0xF170, 2)
+
+    _awake = None
+
+    def keep_signal(self, on):
+        """While the monitor is off by hand, Windows may not stop the picture signal: many monitors
+        turn themselves on when it returns, and the next mouse move would light up the room."""
+        if self._awake:
+            self._awake.set()
+            self._awake = None
+        if on:
+            done = self._awake = threading.Event()
+
+            def hold():   # the request belongs to the thread that makes it
+                ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x2)
+                done.wait()
+                ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
+            threading.Thread(target=hold, daemon=True).start()
 
 
 _ddc = None
@@ -91,18 +112,39 @@ def off(ddc=None):
         return False, "This monitor can't be turned off from the PC. Look for DDC/CI in its own menu, or use Screen off"
     ddc.held = able
     done = [h for h in able if ddc.set(h, OFF)]
+    if done:
+        ddc.keep_signal(True)
     return bool(done), "" if done else "The monitor didn't answer"
 
 
-def on(ddc=None):
+def on(ddc=None, wait=False):
+    """Returns (ok, error) at once; a monitor that needs the longer way comes on within about 15 seconds."""
     ddc = ddc or _backend()
+    ddc.keep_signal(False)
     handles = list(dict.fromkeys(list(ddc.held) + ddc.monitors()))
-    done = [h for h in handles if ddc.set(h, ON)]
+    for h in handles:
+        ddc.set(h, ON)
+    ddc.held = []
     ddc.wake()
-    if not done:
+    t = threading.Thread(target=_make_sure, args=(ddc,), daemon=True)
+    t.start()
+    if wait:
+        t.join()
+    return True, ""
+
+
+def _make_sure(ddc):
+    """Some monitors hear "on" and stay dark. They do come back when the picture signal goes and returns."""
+    for _ in range(2):
         time.sleep(ddc.pause * 2)
-        done = [h for h in ddc.monitors() if ddc.set(h, ON)]
-    if done:
-        ddc.held = []
-        return True, ""
-    return False, "The monitor didn't answer. Press its own button"
+        if any(ddc.get(h) == ON for h in ddc.monitors()):
+            return
+        if ddc._awake:
+            return   # switched off again meanwhile
+        ddc.sleep()
+        time.sleep(ddc.pause * 4)
+        ddc.wake()
+        for _ in range(20):
+            time.sleep(ddc.pause)
+            if any(ddc.get(h) == ON for h in ddc.monitors()):
+                return

@@ -69,14 +69,27 @@ class Pretend:
         self.held, self.power, self.able, self.gone = [], {1: 1, 2: 1}, able, False
     def monitors(self): return [] if self.gone else [1, 2]
     def get(self, h): return self.power[h] if self.able and h == 1 else None
-    def set(self, h, v): self.power[h] = v; return True
-    def wake(self): self.woke = True
+    deaf = False
+    def set(self, h, v):
+        if not (self.deaf and v == 1): self.power[h] = v
+        return True
+    _awake = None
+    def wake(self):
+        self.woke = True
+        if getattr(self, "slept", 0): self.power[1] = 1; self.deaf = False; self.slept = 0
+    def sleep(self): self.slept = 1
+    def keep_signal(self, on): self._awake = on or None
 
 
 p = Pretend()
-assert monitor.off(p) == (True, "") and p.power == {1: 4, 2: 1}
+assert monitor.off(p) == (True, "") and p.power == {1: 4, 2: 1} and p._awake
+assert monitor.on(p, wait=True) == (True, "") and p.power[1] == 1 and p.woke and not p._awake
+assert monitor.off(p) == (True, "")
 p.gone = True     # Windows may stop listing a monitor that is off
-assert monitor.on(p) == (True, "") and p.power[1] == 1 and p.woke
+monitor.on(p, wait=True)
+assert p.power[1] == 1
+p = Pretend(); p.deaf = True      # hears "on" but only the returning picture brings it back
+assert monitor.off(p)[0] and monitor.on(p, wait=True)[0] and p.power[1] == 1
 assert monitor.off(Pretend(able=False))[0] is False
 p = Pretend(able=False)      # asleep: it answers only after it is woken
 p.wake = lambda: setattr(p, "able", True)

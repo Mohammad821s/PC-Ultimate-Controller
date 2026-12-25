@@ -22,7 +22,8 @@ for i in $(seq 1 30); do adb shell dumpsys activity activities | grep -m1 "Resum
 sleep 25; shot 2_stream; sleep 8; shot 3_stream
 adb shell input tap 300 300; adb shell input swipe 400 400 700 600 300
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 4_menu
-adb shell input tap 1091 385; sleep 2; shot 5_buttons      # Buttons on the screen
+adb shell input tap 1091 385; sleep 2; adb shell input tap 300 700; sleep 2; shot 5_buttons      # Buttons on the screen, then close the menu
+adb shell input keyevent KEYCODE_BACK; sleep 2; shot 5b_menu
 adb shell input tap 1091 593; sleep 6; shot 6_ended        # End
 # a second start must not pair again
 adb shell am start -W -n $P/.MainActivity -a $P.PLAY; sleep 22; shot 7_again
