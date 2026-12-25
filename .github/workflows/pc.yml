@@ -24,3 +24,5 @@ jobs:
       - run: python -u test_open.py
       - run: python -m pip install -q aiortc
       - run: python -u test_relay.py
+      - name: The pointer goes to the middle of the screen
+        run: python -u test_center.py

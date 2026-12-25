@@ -211,6 +211,15 @@ class ScreenShotsTest {
         PcState.browsers = emptyList()
     }
 
+    @Test fun remote() {
+        setUp()
+        val sensors = org.robolectric.Shadows.shadowOf(rule.activity.getSystemService(android.hardware.SensorManager::class.java))
+        for (t in listOf(android.hardware.Sensor.TYPE_GYROSCOPE, android.hardware.Sensor.TYPE_GRAVITY)) sensors.addSensor(org.robolectric.shadows.ShadowSensor.newInstance(t))
+        rule.setContent { AppTheme { RemoteScreen {} } }
+        rule.onNodeWithText("Hold to point").assertExists()
+        shot("s26_remote")
+    }
+
     @Test fun pairingCode() {
         setUp()
         var said: Boolean? = null

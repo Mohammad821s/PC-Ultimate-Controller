@@ -830,6 +830,8 @@ async def handle(msg):
         await loop.run_in_executor(None, mouse_click, msg.get("b", "left"))
     elif t == "button":
         mouse_button(msg.get("b", "left"), bool(msg.get("down")))
+    elif t == "center":
+        center_pointer()
     elif t == "scroll":
         mouse_scroll(msg.get("n", 0), bool(msg.get("h")))
     elif t == "key":
@@ -1984,6 +1986,28 @@ def set_cursor(x, y):
         macos.move_to(x, y)
     elif _user32:
         _user32.SetCursorPos(x, y)
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+
+def center_pointer():
+    """The pointer to the middle of the screen it is on: where aiming with the remote starts."""
+    if IS_MAC:
+        macos.center()
+        return
+    if not _user32:
+        return
+    pt = wintypes.POINT()
+    _user32.GetCursorPos(ctypes.byref(pt))
+    _user32.MonitorFromPoint.argtypes = (wintypes.POINT, wintypes.DWORD)
+    _user32.MonitorFromPoint.restype = wintypes.HMONITOR
+    _user32.GetMonitorInfoW.argtypes = (wintypes.HMONITOR, ctypes.POINTER(MONITORINFO))
+    info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    if _user32.GetMonitorInfoW(_user32.MonitorFromPoint(pt, 2), ctypes.byref(info)):
+        r = info.rcMonitor
+        _user32.SetCursorPos((r.left + r.right) // 2, (r.top + r.bottom) // 2)
 
 
 class FastInput(asyncio.DatagramProtocol):

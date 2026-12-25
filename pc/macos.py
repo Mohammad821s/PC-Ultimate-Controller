@@ -161,6 +161,16 @@ def move_to(x, y):
     _post(ev)
 
 
+def center():
+    """The pointer to the middle of the display it is on."""
+    if Q is None:
+        return
+    at = Q.CGEventGetLocation(Q.CGEventCreate(None))
+    err, ids, n = Q.CGGetDisplaysWithPoint(at, 1, None, None)
+    r = Q.CGDisplayBounds(ids[0] if not err and n else Q.CGMainDisplayID())
+    move_to(r.origin.x + r.size.width / 2, r.origin.y + r.size.height / 2)
+
+
 def mouse_button(button, pressed):
     if Q is None:
         return

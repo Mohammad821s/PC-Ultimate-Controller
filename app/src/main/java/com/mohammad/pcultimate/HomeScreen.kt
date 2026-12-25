@@ -80,6 +80,7 @@ fun HomeScreen(
     onConnect: () -> Unit,
     onScreen: () -> Unit = {},
     onPlay: () -> Unit = {},
+    onRemote: () -> Unit = {},
 ) {
     var showKeyboard by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
@@ -100,7 +101,7 @@ fun HomeScreen(
                 if (wake) WakeCard()
                 NowPlayingCard()
                 ShortcutsRow(onAddShortcut, onEditShortcut, grid = true)
-                VoiceButton()
+                VoiceAndRemote(onRemote)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TouchpadPanel(Modifier.weight(1f))
@@ -111,12 +112,24 @@ fun HomeScreen(
             NowPlayingCard()
             ShortcutsRow(onAddShortcut, onEditShortcut)
             TouchpadPanel(Modifier.weight(1f))
-            VoiceButton()
+            VoiceAndRemote(onRemote)
             Tools(onFloating) { showKeyboard = true }
         }
     }
 
     if (showKeyboard) KeyboardSheet { showKeyboard = false }
+}
+
+@Composable
+private fun VoiceAndRemote(onRemote: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.weight(1.3f)) { VoiceButton() }
+    Button(onRemote, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = cs.surface, contentColor = cs.onSurface)) {
+        Icon(painterResource(R.drawable.ic_remote), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Remote", maxLines = 1)
+    }
 }
 
 /** The row under the touchpad. */

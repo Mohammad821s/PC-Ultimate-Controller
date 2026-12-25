@@ -26,6 +26,7 @@ sealed class Screen {
     data object Settings : Screen()
     data object Voice : Screen()
     data object Play : Screen()
+    data object Remote : Screen()
     data class Editor(val shortcut: Shortcut?) : Screen()
 }
 
@@ -69,8 +70,10 @@ class MainActivity : ComponentActivity(), PcClient.Listener {
                             onConnect = { screen = Screen.Settings },
                             onScreen = { startActivity(Intent(this@MainActivity, StreamActivity::class.java)) },
                             onPlay = { screen = Screen.Play },
+                            onRemote = { screen = Screen.Remote },
                         )
                         Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home }, onVoice = { screen = Screen.Voice })
+                        Screen.Remote -> RemoteScreen(onBack = { screen = Screen.Home })
                         Screen.Play -> PlayScreen(onBack = { screen = Screen.Home })
                         Screen.Voice -> VoiceScreen(onBack = { screen = Screen.Settings })
                         is Screen.Editor -> EditorScreen(s.shortcut, onDone = { screen = Screen.Home })
