@@ -10,8 +10,8 @@ import hashlib
 import ctypes
 import json
 import os
-import random
 import re
+import secrets
 import socket
 import subprocess
 import sys
@@ -99,7 +99,7 @@ def load_config():
         except Exception as e:
             print("config.json could not be read:", e)
     if not cfg.get("pin"):
-        cfg["pin"] = "".join(random.choice("0123456789") for _ in range(6))
+        cfg["pin"] = "".join(secrets.choice("0123456789") for _ in range(6))
         new_pin = True
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
@@ -117,6 +117,7 @@ def save_config():
 import library  # noqa: E402
 import waker  # noqa: E402
 import keys  # noqa: E402
+import pins  # noqa: E402
 import power  # noqa: E402
 import clip  # noqa: E402
 import transfer  # noqa: E402
@@ -1046,6 +1047,9 @@ def ask_approval(name, ip):
     return r == IDYES
 
 
+pin_guard = pins.PinGuard()
+
+
 async def authorize(ws, first, peer):
     """Returns (ok, reason). Accepts a paired phone's token, or the old PIN, or asks on the PC."""
     if first.get("t") != "auth":
@@ -1054,14 +1058,19 @@ async def authorize(ws, first, peer):
     name = str(first.get("device") or "Phone").strip() or "Phone"
     th = token_hash(token) if token else ""
     pin = str(first.get("pin") or "")
-    if pin and pin == str(CONFIG.get("pin")):
-        if th and not known_device(th):
-            add_device(th, name)
-        return True, ""
+    if th and known_device(th):
+        return True, ""  # a paired phone, whatever happens with PINs
+    if pin:
+        if not pin_guard.allowed(peer):
+            return False, "locked"
+        if secrets.compare_digest(pin.encode(), str(CONFIG.get("pin")).encode()):
+            pin_guard.passed(peer)
+            if th:
+                add_device(th, name)
+            return True, ""
+        pin_guard.failed(peer)
     if not token:
         return False, "wrong_pin" if pin else "not_paired"
-    if known_device(th):
-        return True, ""
     reason = await request_pairing(th, name, peer,
                                    lambda: ws.send(json.dumps({"t": "pair_wait", "timeout": PAIR_TIMEOUT_S})))
     return (not reason), reason

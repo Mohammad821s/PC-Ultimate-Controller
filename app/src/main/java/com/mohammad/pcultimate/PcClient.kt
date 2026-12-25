@@ -348,6 +348,7 @@ object PcClient {
                     "denied" -> "Not allowed on your PC. Tap Connect to ask again"
                     "busy" -> "Your PC is answering another phone. Try again"
                     "wrong_pin" -> "Wrong PIN"
+                    "locked" -> "Too many wrong PINs. Try again in 15 minutes"
                     else -> "Your PC didn't accept this phone"
                 }
                 badPin = true
