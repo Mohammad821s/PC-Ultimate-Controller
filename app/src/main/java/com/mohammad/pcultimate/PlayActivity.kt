@@ -65,7 +65,13 @@ class PlayActivity : Game(), PcClient.Listener {
         super.onConfigurationChanged(newConfig)
         // the size change puts the on-screen buttons back on top
         if (menu != null) setOnScreenController(false)
-        if (::layer.isInitialized) layer.bringToFront()
+        if (::layer.isInitialized) {
+            layer.bringToFront()
+            // the small floating picture has no room for anything of ours
+            if (isInPictureInPictureMode) closeMenu(now = true)
+            layer.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+            if (!isInPictureInPictureMode && menu == null) setOnScreenController(settings.buttons)
+        }
     }
 
     override fun onStart() { super.onStart(); PcClient.listeners.add(this); if (!PcClient.connected) PcClient.connect() }
@@ -220,10 +226,11 @@ class PlayActivity : Game(), PcClient.Listener {
         /** One step down for a weak network, or null when it is already as light as it gets. */
         internal fun lowerStream(s: StreamSettings, size: Pair<Int, Int>, mbps: Int): StreamSettings? {
             val h = size.second
+            val small = if (h < 720) s.height else "720"
             return when {
-                s.fps > 60 -> s.copy(height = if (h > 1080) "1080" else if (h >= 1080) "1080" else "720", fps = 60, mbps = minOf(20, maxOf(8, mbps / 2)))
+                s.fps > 60 -> s.copy(height = if (h > 1080) "1080" else if (h >= 1080) "1080" else small, fps = 60, mbps = minOf(20, maxOf(8, mbps / 2)))
                 h > 720 -> s.copy(height = "720", mbps = minOf(10, maxOf(5, mbps / 2)))
-                mbps > 4 -> s.copy(height = "720", mbps = maxOf(4, mbps / 2))
+                mbps > 4 -> s.copy(height = small, mbps = maxOf(4, mbps / 2))
                 else -> null
             }
         }

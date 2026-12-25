@@ -1,5 +1,7 @@
 package com.mohammad.pcultimate
 
+import android.content.Context
+import com.limelight.preferences.PreferenceConfiguration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.net.ServerSocket
 
@@ -44,5 +47,45 @@ class PlayTest {
             assertTrue(++n < 10)
         }
         assertEquals("720", s.height); assertEquals(60, s.fps)
+    }
+
+    @Test fun aSmallPictureNeverGrows() {
+        assertEquals("480", PlayActivity.lowerStream(StreamSettings(height = "480", fps = 120), 854 to 480, 20)!!.height)
+        assertEquals("360", PlayActivity.lowerStream(StreamSettings(height = "360", fps = 60), 640 to 360, 6)!!.height)
+    }
+
+    /** Every setting is kept, and every one reaches the player. */
+    @Test fun settingsReachThePlayer() {
+        val c = RuntimeEnvironment.getApplication()
+        val d = StreamSettings(fps = 60)
+        val v = StreamSettings(
+            height = "480", fps = 30, allFps = !d.allFps, mbps = 9, codec = "h264", pacing = "smoothness", stretch = !d.stretch, hdr = !d.hdr,
+            fullRange = !d.fullRange, lowerRefresh = !d.lowerRefresh, audio = "51", equalizer = !d.equalizer, pcSound = !d.pcSound, deadzone = 12,
+            autoPads = !d.autoPads, usbDriver = !d.usbDriver, usbAll = !d.usbAll, padMouse = !d.padMouse, scrollStick = "left", rumblePhone = !d.rumblePhone,
+            rumbleStrength = 150, swapAB = !d.swapAB, padTouchMouse = !d.padTouchMouse, motion = !d.motion, motionPhone = !d.motionPhone, touch = "touch",
+            mouseNav = !d.mouseNav, desktopMouse = !d.desktopMouse, buttons = !d.buttons, buttonsVibrate = !d.buttonsVibrate, onlySticks = !d.onlySticks,
+            guide = !d.guide, opacity = 40, stats = "full", gameSettings = !d.gameSettings, pip = !d.pip, noWarnings = !d.noWarnings, latencyAfter = !d.latencyAfter)
+        StreamPrefs.save(c, v); assertEquals(v, StreamPrefs.load(c))
+        StreamPrefs.apply(c)
+        val r = PreferenceConfiguration.readPreferences(c)
+        assertEquals(listOf(854, 480, 30, 9000, 12, 150, 40), listOf(r.width, r.height, r.fps, r.bitrate, r.deadzonePercentage, r.vibrateFallbackToDeviceStrength, r.oscOpacity))
+        assertEquals(PreferenceConfiguration.FormatOption.FORCE_H264, r.videoFormat)
+        assertEquals(PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS, r.framePacing)
+        assertEquals(PreferenceConfiguration.AnalogStickForScrolling.LEFT, r.analogStickForScrolling)
+        assertEquals(6, r.audioConfiguration.channelCount)
+        assertEquals(
+            listOf(v.allFps, v.stretch, v.hdr, v.fullRange, v.lowerRefresh, v.equalizer, v.pcSound, v.autoPads, v.usbDriver, v.usbAll, v.padMouse, v.rumblePhone,
+                v.swapAB, v.padTouchMouse, v.motion, v.motionPhone, false, v.mouseNav, v.desktopMouse, v.buttons, v.buttonsVibrate, v.onlySticks, v.guide,
+                v.gameSettings, v.pip, v.noWarnings, v.latencyAfter, true),
+            listOf(r.unlockFps, r.stretchVideo, r.enableHdr, r.fullRange, r.reduceRefreshRate, r.enableAudioFx, r.playHostAudio, r.multiController, r.usbDriver, r.bindAllUsb,
+                r.mouseEmulation, r.vibrateFallbackToDevice, r.flipFaceButtons, r.gamepadTouchpadAsMouse, r.gamepadMotionSensors, r.gamepadMotionSensorsFallbackToDevice,
+                r.touchscreenTrackpad, r.mouseNavButtons, r.absoluteMouseMode, r.onscreenController, r.vibrateOsc, r.onlyL3R3, r.showGuideButton,
+                r.enableSops, r.enablePip, r.disableWarnings, r.enableLatencyToast, r.enablePerfOverlay))
+    }
+
+    @Test fun theOldSmoothSwitchIsKept() {
+        val c = RuntimeEnvironment.getApplication()
+        c.getSharedPreferences("play", Context.MODE_PRIVATE).edit().clear().putBoolean("smooth", true).commit()
+        assertEquals("balanced", StreamPrefs.load(c).pacing)
     }
 }

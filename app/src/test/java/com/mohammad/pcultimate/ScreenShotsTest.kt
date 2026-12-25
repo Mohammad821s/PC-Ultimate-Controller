@@ -252,7 +252,7 @@ class ScreenShotsTest {
     private fun tab() { setUp(); PcState.canMonitor = true; PcState.shortcuts = listOf("YouTube", "Netflix", "Crunchyroll", "Fortnite", "Steam", "Discord").map { Shortcut(it, it, "app") } }
 
     @Test fun playPhone() { tab(); rule.setContent { AppTheme { PlayScreen {} } }; shot("p1_play_phone") }
-    @Test @Config(qualifiers = "w412dp-h1900dp-night-xhdpi") fun playPhoneAll() { tab(); rule.setContent { AppTheme { PlayScreen {} } }; shot("p2_play_all") }
+    @Test @Config(qualifiers = "w412dp-h4600dp-night-xhdpi") fun playPhoneAll() { tab(); rule.setContent { AppTheme { PlayScreen {} } }; shot("p2_play_all") }
     @Test @Config(qualifiers = "w1280dp-h800dp-night-hdpi") fun tabPlay() { tab(); rule.setContent { AppTheme { PlayScreen {} } }; shot("t1_play") }
     @Test @Config(qualifiers = "w1280dp-h800dp-night-hdpi") fun tabHome() { tab(); rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }; shot("t2_home") }
     @Test @Config(qualifiers = "w800dp-h1280dp-night-hdpi") fun tabHomeUpright() { tab(); rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }; shot("t3_home_upright") }
