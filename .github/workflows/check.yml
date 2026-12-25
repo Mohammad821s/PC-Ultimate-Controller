@@ -1,0 +1,45 @@
+name: App check
+# builds and tests a branch without releasing it; results land on the branch "check-out"
+on:
+  push:
+    branches: [streaming]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1', cache-read-only: false }
+      - name: Files the build needs
+        run: |
+          mkdir -p app/src/main/res/font app/src/main/assets
+          curl -fsSL -o app/src/main/res/font/manrope.ttf "https://github.com/google/fonts/raw/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
+          curl -fsSL -o app/src/main/res/font/inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
+          keytool -genkeypair -keystore app/release.keystore -storetype PKCS12 -alias pcultimate -keyalg RSA -keysize 2048 -validity 100 -storepass pcultimate -keypass pcultimate -dname "CN=check"
+          ls $ANDROID_HOME/ndk
+      - name: Build and test
+        run: |
+          set -o pipefail
+          mkdir -p out
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee out/build.txt
+          gradle :app:testDebugUnitTest --no-daemon 2>&1 | tee out/tests.txt
+      - name: Results
+        if: always()
+        run: |
+          cp -r app/build/shots out/ 2>/dev/null || true
+          python3 - <<'PY' || true
+          import glob,re
+          bad=[]
+          for f in glob.glob('app/build/test-results/**/*.xml',recursive=True):
+              for m in re.finditer(r'<testcase name="([^"]+)"[^>]*>\s*<failure message="([^"]{0,600})',open(f).read()): bad.append(m[1]+': '+m[2])
+          open('out/failures.txt','w').write('\n\n'.join(bad))
+          PY
+          tail -c 60000 out/build.txt > out/b && mv out/b out/build.txt
+          ls -la app/build/outputs/apk/debug > out/apk.txt || true
+          cd out && git init -q && git checkout -q -b check-out && git add -A && git -c user.name=check -c user.email=check@local commit -qm "check ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" check-out

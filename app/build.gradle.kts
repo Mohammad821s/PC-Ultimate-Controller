@@ -8,7 +8,7 @@ val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.mohammad.pcultimate"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.mohammad.pcultimate"
@@ -17,7 +17,7 @@ android {
         versionCode = buildNumber
         versionName = "1.1.$buildNumber"
         // phones only; the hand tracking library would add about 20 MB for emulators
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += (System.getenv("PCU_ABI") ?: "arm64-v8a,armeabi-v7a").split(",") }
     }
 
     signingConfigs {
@@ -47,6 +47,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":stream"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.getstream:stream-webrtc-android:1.3.9")
     implementation("com.google.mediapipe:tasks-vision:0.10.35")

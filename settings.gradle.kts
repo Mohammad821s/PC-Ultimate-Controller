@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "PC-Ultimate-Controller"
-include(":app")
+include(":app", ":stream")
