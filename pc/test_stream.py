@@ -64,6 +64,7 @@ if stream.IS_WIN:
 
 
 class Pretend:
+    pause = 0
     def __init__(self, able=True):
         self.held, self.power, self.able, self.gone = [], {1: 1, 2: 1}, able, False
     def monitors(self): return [] if self.gone else [1, 2]
@@ -77,6 +78,9 @@ assert monitor.off(p) == (True, "") and p.power == {1: 4, 2: 1}
 p.gone = True     # Windows may stop listing a monitor that is off
 assert monitor.on(p) == (True, "") and p.power[1] == 1 and p.woke
 assert monitor.off(Pretend(able=False))[0] is False
+p = Pretend(able=False)      # asleep: it answers only after it is woken
+p.wake = lambda: setattr(p, "able", True)
+assert monitor.off(p) == (True, "") and p.power[1] == 4
 if monitor.IS_WIN:
     monitor.Ddc().monitors()   # the calls exist and don't crash on a PC without a monitor
 print("ALL OK")

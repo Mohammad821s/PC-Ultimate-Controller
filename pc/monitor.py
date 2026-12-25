@@ -21,6 +21,8 @@ class PHYSICAL_MONITOR(ctypes.Structure):
 class Ddc:
     """Windows' monitor calls. Handles are kept: a monitor that is off may not be listed again."""
 
+    pause = 0.8
+
     def __init__(self):
         self.held = []
 
@@ -78,6 +80,14 @@ def off(ddc=None):
     ddc = ddc or _backend()
     able = [h for h in ddc.monitors() if ddc.get(h) is not None]
     if not able:
+        # a monitor that Windows has put to sleep doesn't answer: wake it first
+        ddc.wake()
+        for _ in range(6):
+            time.sleep(ddc.pause)
+            able = [h for h in ddc.monitors() if ddc.get(h) is not None]
+            if able:
+                break
+    if not able:
         return False, "This monitor can't be turned off from the PC. Look for DDC/CI in its own menu, or use Screen off"
     ddc.held = able
     done = [h for h in able if ddc.set(h, OFF)]
@@ -89,6 +99,9 @@ def on(ddc=None):
     handles = list(dict.fromkeys(list(ddc.held) + ddc.monitors()))
     done = [h for h in handles if ddc.set(h, ON)]
     ddc.wake()
+    if not done:
+        time.sleep(ddc.pause * 2)
+        done = [h for h in ddc.monitors() if ddc.set(h, ON)]
     if done:
         ddc.held = []
         return True, ""
