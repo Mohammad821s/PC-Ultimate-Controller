@@ -85,4 +85,13 @@ GNU GPL v3 (`LICENSE`). The player in `stream/` is Moonlight for Android by Came
 - Everything between the phone and the PC is encrypted (TLS, and AES-GCM for the pointer). The PC makes its own certificate on the first run, and the phone accepts only that one.
 - A new phone and the PC both show a six digit code. Choose Yes only when they are the same.
 - Phones with an app from before this still connect without encryption. Once all your phones are up to date, close that door: set `"allow_unencrypted": false` in `config.json` and restart the PC app.
+- From another network the relay (`relay/`, a Cloudflare Worker) only introduces the phone to the PC. A paired phone signs its request instead of sending its key, and everything after that is encrypted between the two.
 - The log on the PC holds the kind and length of what happened, never what you typed, said or opened.
+
+## What the app's makers can see
+
+Nothing about you. There are no accounts, no analytics and no crash reports.
+
+- Settings, shortcuts, gestures, voice phrases, paired phones and the log stay on your own phone and PC.
+- The relay keeps no request logs. For each PC it stores a random number, a hash of the PC's key and a counter; with a PC Waker also its network card address and hashes of the phones that may wake it. No names, no addresses, no content.
+- The app and the PC load things straight from others, who see a normal web request: GitHub (updates), Google (the icon of a website shortcut), and when you set up voice commands, GitHub and Hugging Face.

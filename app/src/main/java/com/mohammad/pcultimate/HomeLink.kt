@@ -39,7 +39,10 @@ internal object LinkMath {
         return "%03d %03d".format(java.util.Locale.ROOT, n / 1000, n % 1000)
     }
     fun proof(who: String, key: String, fingerprint: String, phone: String, pc: String): String =
-        hex(Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(bytes(key), "HmacSHA256")); doFinal("puc-$who|$fingerprint|$phone|$pc".toByteArray()) })
+        mac(key, "puc-$who|$fingerprint|$phone|$pc")
+    private fun mac(key: String, text: String) = hex(Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(bytes(key), "HmacSHA256")); doFinal(text.toByteArray()) })
+    fun offerProof(key: String, room: String, offer: String) = mac(key, "puc-offer|$room|$offer")
+    fun answerProof(key: String, offer: String, answer: String) = mac(key, "puc-answer|$offer|$answer")
     fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 }
 

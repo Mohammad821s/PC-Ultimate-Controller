@@ -77,6 +77,8 @@ class RemoteLink(
     @Volatile var open = false
         private set
     private var offerSent = false
+    /** the offer that was signed, or "" when the PC isn't known to understand that yet */
+    private var signedOffer = ""
 
     fun start() {
         val factory = factory(ctx)
@@ -191,11 +193,14 @@ class RemoteLink(
         val local = peer.localDescription ?: return
         val ws = signal ?: return
         offerSent = true
-        ws.send(
-            JSONObject().put("t", "offer").put("sdp", local.description)
-                .put("mode", if (mic) "mic" else if (screen) "screen" else if (files) "files" else if (camera) "cam" else "control")
-                .put("token", Prefs.token(ctx)).put("device", Prefs.deviceName(ctx)).toString()
-        )
+        val o = JSONObject().put("t", "offer").put("sdp", local.description)
+            .put("mode", if (mic) "mic" else if (screen) "screen" else if (files) "files" else if (camera) "cam" else "control")
+        if (Prefs.signs(ctx)) {
+            // the relay only introduces: it sees neither the token nor a name, and can't put itself in the middle
+            signedOffer = local.description
+            o.put("kid", LinkMath.keyId(LinkMath.tokenHash(Prefs.token(ctx)))).put("p", LinkMath.offerProof(LinkMath.lanKey(Prefs.token(ctx)), roomId, local.description))
+        } else o.put("token", Prefs.token(ctx)).put("device", Prefs.deviceName(ctx))
+        ws.send(o.toString())
     }
 
     private fun onSignal(text: String) {
@@ -203,7 +208,9 @@ class RemoteLink(
         when (j.optString("t")) {
             "relay_hello" -> if (!j.optBoolean("pc_online")) finish("Your PC is off or not connected to the internet", false)
             "pc_offline" -> if (!open) finish("Your PC is off or not connected to the internet", false)
-            "answer" -> pc?.setRemoteDescription(SdpAdapter(), SessionDescription(SessionDescription.Type.ANSWER, j.optString("sdp")))
+            "answer" -> if (signedOffer.isNotEmpty() && !LinkMath.same(j.optString("p"), LinkMath.answerProof(LinkMath.lanKey(Prefs.token(ctx)), signedOffer, j.optString("sdp"))))
+                finish("The answer didn't come from your PC", true)
+            else pc?.setRemoteDescription(SdpAdapter(), SessionDescription(SessionDescription.Type.ANSWER, j.optString("sdp")))
             "auth_fail" -> finish(
                 when (j.optString("reason")) {
                     "not_paired" -> "Pair this phone with your PC at home first"

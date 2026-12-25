@@ -116,6 +116,12 @@ class HomeLinkTest {
         assertEquals("denied", JSONObject(q.next()!!).getString("reason"))
     }
 
+    /** The same sums as in pc/secure.py, whose results these are. */
+    @Test fun signsLikeThePcExpects() {
+        assertEquals("89d726a510705ed38fe39ca2aa01e43bdf8429d6efdcc4dc22aa4da1d573d548", LinkMath.offerProof(LinkMath.lanKey(token), "room1", "v=0\r\na=é"))
+        assertEquals("102ef8cd6c8ada2df879f2b95cc4d099300dd59f999966949793848d410b23a9", LinkMath.answerProof(LinkMath.lanKey(token), "v=0", "v=1"))
+    }
+
     /** The app never says anything over an unencrypted connection to the PC. */
     @Test fun nothingUnencrypted() {
         val src = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "app/src/main/java") }.first { it.exists() }

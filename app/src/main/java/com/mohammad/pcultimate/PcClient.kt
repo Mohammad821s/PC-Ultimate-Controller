@@ -86,6 +86,9 @@ object Prefs {
     fun fingerprint(c: Context): String = p(c).getString("tls_fp", "") ?: ""
     fun saveFingerprint(c: Context, v: String) { if (v != fingerprint(c)) p(c).edit().putString("tls_fp", v).apply() }
     const val SECURE_PORT = 8768
+    /** the PC knows this phone's key: from outside home, offers are signed instead of carrying the token */
+    fun signs(c: Context): Boolean = p(c).getBoolean("signs", false)
+    fun saveSigns(c: Context, v: Boolean) { if (v != signs(c)) p(c).edit().putBoolean("signs", v).apply() }
     fun sens(c: Context): Float = p(c).getFloat("sens", 2.0f)
     fun save(c: Context, host: String, port: Int) {
         p(c).edit().putString("host", host).putInt("tls_port", port).apply()
@@ -345,6 +348,7 @@ object PcClient {
                 main.post { PcState.pcName = name; PcState.pcVersion = version; PcState.pcOs = os; PcState.canPower = power; PcState.canFiles = files; PcState.canVoice = voice; PcState.canMonitor = monitor; PcState.canPlay = play }
                 val isRemote = j.optBoolean("remote")
                 if (!isRemote) {
+                    appCtx?.let { Prefs.saveSigns(it, j.optBoolean("proof")) }
                     val relay = j.optString("relay"); val rid = j.optString("rid")
                     if (relay.isNotBlank() && rid.isNotBlank()) appCtx?.let { Prefs.saveRemote(it, relay, rid) }
                 }

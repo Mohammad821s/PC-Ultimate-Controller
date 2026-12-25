@@ -10,10 +10,13 @@ Two data channels carry the same messages as the local connection:
   "fast" - unreliable pointer movement / scrolling ("m,dx,dy" / "s,n"), like the UDP port
 """
 import asyncio
+import hmac
 import json
 import secrets
 import string
 import time
+
+import secure
 
 try:
     from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
@@ -70,6 +73,8 @@ class RemoteAgent:
         self.file_receiver = None
         # async (name, send, close) -> object with .feed(str|bytes), .route, .close(), or None when it said why not
         self.cam_factory = None
+        # (kid) -> a paired phone (a dict with "name" and "lan"), or None; for phones that sign their offer
+        self.find_phone = lambda kid: None
         self.ws = None
         # optional hooks set by the server: called when the relay connection opens / for other relay messages
         self.on_online = None
@@ -172,10 +177,16 @@ class RemoteAgent:
         name = str(m.get("device") or "Phone")[:60]
         if not sid:
             return
-        if not token:
+        signed = ""  # the key of a phone that signed its offer
+        if m.get("kid"):
+            phone = self.find_phone(str(m["kid"])) or {}
+            key = phone.get("lan") or ""
+            if key and hmac.compare_digest(str(m.get("p") or "").encode(), secure.offer_proof(key, self.room_id, str(m.get("sdp"))).encode()):
+                signed, name = key, str(phone.get("name") or "Phone")[:60]
+        if not token and not signed:
             await self._send_relay({"t": "auth_fail", "reason": "not_paired", "to": sid})
             return
-        if not self.is_paired(token):
+        if not signed and not self.is_paired(token):
             # a new phone (e.g. the web app on an iPhone): ask the person at the PC, as at home
             reason = "not_paired"
             if self.approve is not None:
@@ -310,7 +321,8 @@ class RemoteAgent:
                 if getattr(screen, "audio_track", None) is not None:
                     pc.addTrack(screen.audio_track)
             await pc.setLocalDescription(await pc.createAnswer())  # gathers all candidates
-            await self._send_relay({"t": "answer", "sdp": pc.localDescription.sdp, "to": sid})
+            sdp = pc.localDescription.sdp
+            await self._send_relay({"t": "answer", "sdp": sdp, "to": sid, **({"p": secure.answer_proof(signed, m["sdp"], sdp)} if signed else {})})
         except Exception as e:
             self.log(f"remote: answer failed {e!r}")
             await self._drop(sid, pc, clients, media)

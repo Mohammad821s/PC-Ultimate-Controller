@@ -75,7 +75,7 @@ DEFAULT_CONFIG = {
     "pin": "",
     "allow_unencrypted": True,  # false: only the encrypted connection, phones with an older app stay out
     "devices": [],
-    "chrome_profile": "Song",
+    "chrome_profile": "",
     "shortcuts": {
         "youtube": {"type": "chrome", "url": "https://www.youtube.com"},
         "netflix": {"type": "chrome", "url": "https://www.netflix.com"},
@@ -1632,6 +1632,10 @@ async def files_session(ws, peer):
         await r.close()
 
 
+def phone_by_id(kid):
+    return next((d for d in CONFIG.get("devices", []) if d.get("token") and secure.key_id(d["token"]) == kid), None)
+
+
 pointer_keys = secure.PointerKeys()
 fingerprint = ""
 
@@ -1654,7 +1658,7 @@ async def greet(ws, first, peer):
     try:
         reason = await asyncio.wait_for(secure.greet(
             ws, first, fingerprint,
-            lambda kid: next((d for d in CONFIG.get("devices", []) if d.get("token") and secure.key_id(d["token"]) == kid), None),
+            phone_by_id,
             lambda code: request_pairing("code " + code, name, peer, nothing, code), add, remember), PAIR_TIMEOUT_S * 2 + 20)
     except websockets.exceptions.ConnectionClosed:
         return False, "left"
@@ -1703,7 +1707,7 @@ async def client_handler(ws, *_, encrypted=False):
     hello = hello_messages(remote_access=False)
     if encrypted:
         pointer, key = pointer_keys.new()
-        hello[0].update(udp_id=pointer, udp_key=key)
+        hello[0].update(udp_id=pointer, udp_key=key, proof=True)  # proof: this phone can sign its offers from outside now
     else:
         authed_ips[peer] = authed_ips.get(peer, 0) + 1
     try:
@@ -1834,6 +1838,7 @@ def start_remote():
         log=log,
         screen_factory=make_rtc_screen,
     )
+    remote_agent.find_phone = phone_by_id
     remote_agent.mic_factory = open_mic
     remote_agent.cam_factory = open_cam
     remote_agent.file_receiver = lambda send: transfer.Receiver(send, files_arrived, log)

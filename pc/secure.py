@@ -98,6 +98,16 @@ def proof(who, key, fingerprint, phone, pc):
     return hmac.new(bytes.fromhex(key), "|".join(("puc-" + who, fingerprint, phone, pc)).encode(), hashlib.sha256).hexdigest()
 
 
+def offer_proof(key, room, offer):
+    """From outside home: a paired phone signs its offer, so the relay in between never sees anything that lets somebody in."""
+    return hmac.new(bytes.fromhex(key), f"puc-offer|{room}|{offer}".encode(), hashlib.sha256).hexdigest()
+
+
+def answer_proof(key, offer, answer):
+    """And the PC signs its answer: the phone knows the relay didn't put itself in the middle."""
+    return hmac.new(bytes.fromhex(key), f"puc-answer|{offer}|{answer}".encode(), hashlib.sha256).hexdigest()
+
+
 def _hex(v, size=64):
     v = str(v or "")
     return v if len(v) == size and all(c in "0123456789abcdef" for c in v) else ""

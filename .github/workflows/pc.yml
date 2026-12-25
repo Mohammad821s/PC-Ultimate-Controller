@@ -21,3 +21,5 @@ jobs:
       - run: python -u test_log.py
       - run: python -u test_pins.py
       - run: python -u test_secure.py
+      - run: python -m pip install -q aiortc
+      - run: python -u test_relay.py

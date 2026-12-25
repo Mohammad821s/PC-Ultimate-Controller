@@ -7,5 +7,6 @@
     "bindings": [{ "name": "ROOM", "class_name": "Room" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "observability": { "enabled": true }
+  // nothing about the people who use the app is kept: no request logs, no traces
+  "observability": { "enabled": false }
 }
