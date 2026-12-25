@@ -67,20 +67,22 @@ class PlayTest {
             guide = !d.guide, opacity = 40, stats = "full", gameSettings = !d.gameSettings, pip = !d.pip, noWarnings = !d.noWarnings, latencyAfter = !d.latencyAfter)
         StreamPrefs.save(c, v); assertEquals(v, StreamPrefs.load(c))
         StreamPrefs.apply(c)
-        val r = PreferenceConfiguration.readPreferences(c)
-        assertEquals(listOf(854, 480, 30, 9000, 12, 150, 40), listOf(r.width, r.height, r.fps, r.bitrate, r.deadzonePercentage, r.vibrateFallbackToDeviceStrength, r.oscOpacity))
-        assertEquals(PreferenceConfiguration.FormatOption.FORCE_H264, r.videoFormat)
-        assertEquals(PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS, r.framePacing)
-        assertEquals(PreferenceConfiguration.AnalogStickForScrolling.LEFT, r.analogStickForScrolling)
-        assertEquals(6, r.audioConfiguration.channelCount)
-        assertEquals(
-            listOf(v.allFps, v.stretch, v.hdr, v.fullRange, v.lowerRefresh, v.equalizer, v.pcSound, v.autoPads, v.usbDriver, v.usbAll, v.padMouse, v.rumblePhone,
-                v.swapAB, v.padTouchMouse, v.motion, v.motionPhone, false, v.mouseNav, v.desktopMouse, v.buttons, v.buttonsVibrate, v.onlySticks, v.guide,
-                v.gameSettings, v.pip, v.noWarnings, v.latencyAfter, true),
-            listOf(r.unlockFps, r.stretchVideo, r.enableHdr, r.fullRange, r.reduceRefreshRate, r.enableAudioFx, r.playHostAudio, r.multiController, r.usbDriver, r.bindAllUsb,
-                r.mouseEmulation, r.vibrateFallbackToDevice, r.flipFaceButtons, r.gamepadTouchpadAsMouse, r.gamepadMotionSensors, r.gamepadMotionSensorsFallbackToDevice,
-                r.touchscreenTrackpad, r.mouseNavButtons, r.absoluteMouseMode, r.onscreenController, r.vibrateOsc, r.onlyL3R3, r.showGuideButton,
-                r.enableSops, r.enablePip, r.disableWarnings, r.enableLatencyToast, r.enablePerfOverlay))
+        @Suppress("DEPRECATION") val all = android.preference.PreferenceManager.getDefaultSharedPreferences(c).all
+        val expected = mapOf<String, Any>(
+            "list_resolution" to "854x480", "list_fps" to "30", "seekbar_bitrate_kbps" to 9000, "video_format" to "neverh265", "frame_pacing" to "smoothness",
+            "list_audio_config" to "51", "analog_scrolling" to "left", "seekbar_deadzone" to 12, "seekbar_vibrate_fallback_strength" to 150, "seekbar_osc_opacity" to 40,
+            "checkbox_unlock_fps" to true, "checkbox_stretch_video" to true, "checkbox_enable_hdr" to true, "checkbox_full_range" to true, "checkbox_reduce_refresh_rate" to true,
+            "checkbox_enable_audiofx" to true, "checkbox_host_audio" to true, "checkbox_multi_controller" to false, "checkbox_usb_driver" to false, "checkbox_usb_bind_all" to true,
+            "checkbox_mouse_emulation" to false, "checkbox_vibrate_fallback" to true, "checkbox_flip_face_buttons" to true, "checkbox_gamepad_touchpad_as_mouse" to true,
+            "checkbox_gamepad_motion_sensors" to false, "checkbox_gamepad_motion_fallback" to true, "checkbox_touchscreen_trackpad" to false, "checkbox_mouse_nav_buttons" to true,
+            "checkbox_absolute_mouse_mode" to true, "checkbox_show_onscreen_controls" to true, "checkbox_vibrate_osc" to false, "checkbox_only_show_L3R3" to true,
+            "checkbox_show_guide_button" to false, "checkbox_enable_sops" to true, "checkbox_enable_pip" to true, "checkbox_disable_warnings" to true,
+            "checkbox_enable_post_stream_toast" to true, "checkbox_enable_perf_overlay" to true)
+        assertEquals(expected.toSortedMap(), all.toSortedMap())
+        // the names are the player's own, and none of its settings is left out
+        val names = PreferenceConfiguration::class.java.declaredFields.filter { it.type == String::class.java && (it.name.contains("PREF_S") || it.name.endsWith("_STRING")) }
+            .filterNot { it.name.startsWith("LEGACY") || it.name.startsWith("BITRATE_PREF_OLD") }.map { it.isAccessible = true; it.get(null) as String }.toSet()
+        assertEquals(names - setOf("list_languages", "checkbox_small_icon_mode"), expected.keys)
     }
 
     @Test fun theOldSmoothSwitchIsKept() {
