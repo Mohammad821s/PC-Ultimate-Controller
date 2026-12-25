@@ -4,6 +4,7 @@ set -x
 P=com.mohammad.pcultimate; O=$PWD/out; mkdir -p $O
 shot() { adb exec-out screencap -p > $O/$1.png; }
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk || exit 1
+adb shell settings put secure immersive_mode_confirmations confirmed; adb shell wm size 1280x800; adb shell wm density 160; adb root; sleep 3
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 cat > /tmp/pc.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -35,6 +36,7 @@ tap "Buttons on the screen"; sleep 2; shot 5_buttons
 tap "End"; sleep 5; shot 6_ended
 # a second start must not pair again
 adb shell am start -W -n $P/.MainActivity -a $P.PLAY; sleep 22; shot 7_again
-adb logcat -d -v time | grep -E "limelight|AndroidRuntime|pcultimate|MediaCodec" | tail -c 60000 > $O/logcat.txt
+adb logcat -d -v time | grep -v "pending audio" | grep -E "ANR in|limelight|AndroidRuntime|pcultimate|MediaCodec" | tail -c 60000 > $O/logcat.txt
+adb shell "cat /data/anr/*" 2>/dev/null | grep -A45 "\"main\" prio" | head -200 > $O/anr.txt; adb shell uptime > $O/load.txt
 grep -A25 "FATAL EXCEPTION" $O/logcat.txt > $O/crash.txt
 exit 0
