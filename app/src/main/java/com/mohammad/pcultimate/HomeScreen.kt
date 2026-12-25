@@ -322,7 +322,7 @@ private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit, grid: Bo
         }
         val one: @Composable (Shortcut) -> Unit = { s ->
                 Column(
-                    Modifier.width(64.dp).clip(RoundedCornerShape(14.dp))
+                    Modifier.width(72.dp).clip(RoundedCornerShape(14.dp))
                         .combinedClickable(onClick = { PcClient.shortcut(s.id) }, onLongClick = { onEdit(s) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -333,7 +333,7 @@ private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit, grid: Bo
         }
         val add: @Composable () -> Unit = {
                 Column(
-                    Modifier.width(64.dp).clip(RoundedCornerShape(14.dp)).combinedClickableCompat(onAdd),
+                    Modifier.width(72.dp).clip(RoundedCornerShape(14.dp)).combinedClickableCompat(onAdd),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -344,10 +344,10 @@ private fun ShortcutsRow(onAdd: () -> Unit, onEdit: (Shortcut) -> Unit, grid: Bo
                     Text("Add", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
         }
-        if (grid) FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (grid) FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PcState.shortcuts.forEach { one(it) }
             add()
-        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             items(PcState.shortcuts, key = { it.id }) { one(it) }
             item { add() }
         }

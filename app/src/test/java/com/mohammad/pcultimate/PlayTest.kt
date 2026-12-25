@@ -5,8 +5,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.net.ServerSocket
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class PlayTest {
     @Test fun outsideAddresses() {
         assertTrue(PcPlay.outside("100.109.146.112")); assertTrue(PcPlay.outside("100.64.0.1"))

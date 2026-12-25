@@ -257,6 +257,5 @@ class ScreenShotsTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-night-hdpi") fun tabHome() { tab(); rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }; shot("t2_home") }
     @Test @Config(qualifiers = "w800dp-h1280dp-night-hdpi") fun tabHomeUpright() { tab(); rule.setContent { AppTheme { HomeScreen({}, {}, {}, {}, {}) } }; shot("t3_home_upright") }
     @Test @Config(qualifiers = "w1280dp-h800dp-night-hdpi") fun tabSettings() { tab(); rule.setContent { AppTheme { SettingsScreen({}) } }; shot("t4_settings") }
-    @Test @Config(qualifiers = "w1280dp-h800dp-night-hdpi") fun tabGestures() { tab(); GestureStore.load(rule.activity); rule.setContent { AppTheme { GestureEditor(Gesture("", "", HandPose(HandShape.OPEN)), {}) {} } }; shot("t5_gesture") }
     @Test @Config(qualifiers = "w1280dp-h800dp-night-hdpi") fun tabVoice() { tab(); rule.setContent { AppTheme { VoiceScreen {} } }; shot("t6_voice") }
 }

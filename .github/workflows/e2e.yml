@@ -27,9 +27,12 @@ jobs:
       - name: Build
         run: gradle :app:assembleDebug --no-daemon -q 2>&1 | tail -60 | tee out/build.txt; test -f app/build/outputs/apk/debug/app-debug.apk
       - name: Sunshine
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           sudo apt-get update -q; sudo apt-get install -yq xvfb x11-apps pulseaudio python3-websockets > /dev/null
-          curl -fsSL -o /tmp/s.deb https://github.com/LizardByte/Sunshine/releases/download/v2026.914.233613/sunshine-ubuntu-24.04-amd64.deb
+          gh release view v2026.914.233613 -R LizardByte/Sunshine --json assets --jq '.assets[].name' | tee out/assets.txt
+          D=$(grep -iE '24\.04.*(amd64|x86_64).*\.deb$|ubuntu.*24.*\.deb$' out/assets.txt | grep -viE 'arm64|dbg|debug' | head -1)
+          gh release download v2026.914.233613 -R LizardByte/Sunshine -p "$D" -O /tmp/s.deb
           sudo apt-get install -yq /tmp/s.deb > /dev/null
           mkdir -p ~/.config/sunshine
           printf 'encoder = software\ncapture = x11\nmin_log_level = info\n' > ~/.config/sunshine/sunshine.conf
