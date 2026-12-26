@@ -94,6 +94,8 @@ class RemoteAgent:
 
     # ------------------------------------------------------------ relay connection
 
+    silence = 70  # seconds, a little over two missed pings
+
     async def run(self):
         delay = 2
         while True:
@@ -107,7 +109,9 @@ class RemoteAgent:
                         asyncio.create_task(self.on_online())
                     keep = asyncio.create_task(self._keepalive(ws))
                     try:
-                        async for raw in ws:
+                        while True:
+                            # every ping is answered, so silence means the line died without closing
+                            raw = await asyncio.wait_for(ws.recv(), self.silence)
                             try:
                                 await self._on_relay(json.loads(raw))
                             except Exception as e:
