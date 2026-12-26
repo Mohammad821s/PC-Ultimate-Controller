@@ -2124,9 +2124,21 @@ async def home_connections():
             s.close()
 
 
+def raise_priority():
+    """Task Scheduler starts programs below normal, so a game using every core starves us. Ask for above normal."""
+    if sys.platform != "win32":
+        return
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetCurrentProcess.restype = wintypes.HANDLE
+    k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    if not k.SetPriorityClass(k.GetCurrentProcess(), 0x8000):  # ABOVE_NORMAL_PRIORITY_CLASS
+        log(f"priority unchanged ({ctypes.get_last_error()})")
+
+
 async def main():
     replace_old_instance()
     wipe_old_log(CONFIG, save_config)
+    raise_priority()
     log("server started")
     threading.Thread(target=mic.recover, args=(log,), daemon=True).start()
     threading.Thread(target=transfer.clean_old_parts, daemon=True).start()
