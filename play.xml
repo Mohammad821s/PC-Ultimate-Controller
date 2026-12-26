@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="stats">line</string>
+    <int name="port" value="47989" />
+    <int name="hinted" value="1" />
+    <string name="hosts">[&quot;10.0.2.2&quot;]</string>
+    <int name="fps" value="30" />
+    <string name="name">PCU-702001f5</string>
+    <string name="cert">MIIC0jCCAbqgAwIBAgIUQjw3v6/kOO2NZOhqBZhW21OT8IUwDQYJKoZIhvcNAQELBQAwIzEhMB8GA1UEAwwYU3Vuc2hpbmUgR2FtZXN0cmVhbSBIb3N0MB4XDTI2MTIyNjA5NDcxNloXDTQ2MTIyMTA5NDcxNlowIzEhMB8GA1UEAwwYU3Vuc2hpbmUgR2FtZXN0cmVhbSBIb3N0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt5DQCW3LhwihMXje0T43TN/G/1kllJSzJ3VeZ3L4qXtsGHUhrDZLSd1eNfCwzIyYzQXisT/09ZMErKro7SEXmVmZKGdnLNf90AhMNBr+IBFV4LRt/mIHz4S4J2gboe+fHUhG3lLvVNWl1K3QwCi+azy2a3BRFVOuoIVoLf1gGxCBpDFk9dMfQpk25LSk2boOChuvcHXAK8+xu0o+i9kI8+HgzKkUCuuiFaRz3hQzBDpbSTfhm9E+89PMywxlWmWGFmTIDkTChJHMBlsLZ3dRBKJQOsB8VwhQ498sABq9w+yZeG/dyKFP6IgoTGn8SHZB6yQEiwreJQB771jbWh87MQIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQAK9+iwjFg76lauwbnaaltlT1z/5IvVtKhPleHAPQYrME2yJdbhKtnq2zRzIEQMADdtbDW0UhtoksoDAmzHs0O0ZYosElo3QBNq0WjJb6IV3H4kxl03Ynr+XLkMu5y6sqQTF4k4Sd1IkOIuWvkUY42Sq1SePou2UoRciuWOihDIckLHek+2GOuZH65mgdPgp0pQqEXQfUmmiIup0on3qRBqI/pPxqmQXP87K5F/VovfuOTr5EcLm+HC+GYFnW25bmAgDF9IwY7wJPZp6L7NlABGlN6ebf7K3aQIvhwx0c6DjCWWb/91v3I4qhzcdq/GwNLZY1PanVx/AuVqExFNxezt</string>
+    <int name="mbps" value="5" />
+    <string name="height">720</string>
+    <string name="apps">Desktop&#10;Low Res Desktop&#10;Steam Big Picture</string>
+<boolean name="stretch" value="true" /><boolean name="pip" value="true" /><string name="pacing">balanced</string></map>

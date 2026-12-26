@@ -1,0 +1,200 @@
+"main" prio=5 tid=1 Native
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x71b7ddd8 self=0x70d983fac6f0
+  | sysTid=520 nice=-2 cgrp=foreground sched=0/0 handle=0x70dbe7df44f8
+  | state=S schedstat=( 5210248752 30018936591 19653 ) utm=377 stm=143 core=1 HZ=100
+  | stack=0x7fffc700d000-0x7fffc700f000 stackSize=8188KB
+  | held mutexes=
+  native: #00 pc 0005db96  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+22) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #01 pc 003cf3eb  /apex/com.android.art/lib64/libart.so (art::ConditionVariable::WaitHoldingLocks+107) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #02 pc 006082cb  /apex/com.android.art/lib64/libart.so (art::JNI<false>::CallObjectMethodV+523) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #03 pc 000dee44  /system/lib64/libandroid_runtime.so (_JNIEnv::CallObjectMethod+164) (BuildId: 58f47cb2665b829aa74415f458f1922a)
+  native: #04 pc 001cd402  /system/lib64/libandroid_runtime.so ((anonymous namespace)::Receiver::handleEvent+82) (BuildId: 58f47cb2665b829aa74415f458f1922a)
+  native: #05 pc 0000fb84  /system/lib64/libutils.so (android::Looper::pollOnce+532) (BuildId: c777bd164e6d4a5c070cb5e2d9bb92e0)
+  native: #06 pc 00179ea3  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce+35) (BuildId: 58f47cb2665b829aa74415f458f1922a)
+  at android.os.MessageQueue.nativePollOnce(Native method)
+  at android.os.MessageQueue.next(MessageQueue.java:335)
+  at android.os.Looper.loopOnce(Looper.java:162)
+  at android.os.Looper.loop(Looper.java:294)
+  at com.android.server.SystemServer.run(SystemServer.java:970)
+  at com.android.server.SystemServer.main(SystemServer.java:664)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:949)
+
+"Signal Catcher" daemon prio=10 tid=2 Runnable
+  | group="system" sCount=0 ucsCount=0 flags=0 obj=0x133c07b8 self=0x70d983fa8f50
+  | sysTid=526 nice=-20 cgrp=foreground sched=0/0 handle=0x70d91e022cf0
+  | state=R schedstat=( 59592 2132419 5 ) utm=0 stm=0 core=0 HZ=100
+  | stack=0x70d91df2c000-0x70d91df2e000 stackSize=987KB
+  | held mutexes= "mutator lock"(shared held)
+  native: #00 pc 0071d1fc  /apex/com.android.art/lib64/libart.so (art::DumpNativeStack+204) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #01 pc 0085befa  /apex/com.android.art/lib64/libart.so (art::Thread::DumpStack const+346) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #02 pc 0087d2fb  /apex/com.android.art/lib64/libart.so (art::DumpCheckpoint::Run+1163) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #03 pc 00876a44  /apex/com.android.art/lib64/libart.so (art::ThreadList::RunCheckpoint+980) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #04 pc 008758f6  /apex/com.android.art/lib64/libart.so (art::ThreadList::Dump+1782) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #05 pc 00875174  /apex/com.android.art/lib64/libart.so (art::ThreadList::DumpForSigQuit+1620) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #06 pc 0080e03d  /apex/com.android.art/lib64/libart.so (art::Runtime::DumpForSigQuit+45) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #07 pc 00830ba9  /apex/com.android.art/lib64/libart.so (art::SignalCatcher::HandleSigQuit+2201) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #08 pc 0082f955  /apex/com.android.art/lib64/libart.so (art::SignalCatcher::Run+565) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #09 pc 000cd06a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start+58) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #10 pc 00062d88  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+56) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  (no managed stack frames)
+
+"perfetto_hprof_listener" prio=10 tid=3 Native (still starting up)
+  | group="" sCount=1 ucsCount=0 flags=1 obj=0x0 self=0x70d983fcbb90
+  | sysTid=527 nice=-20 cgrp=foreground sched=0/0 handle=0x70d91df25cf0
+  | state=S schedstat=( 62442 3803501 2 ) utm=0 stm=0 core=0 HZ=100
+--
+"main" prio=5 tid=1 Native
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x71b7ddd8 self=0x70d983fac6f0
+  | sysTid=3351 nice=-10 cgrp=top-app sched=0/0 handle=0x70dbe7df44f8
+  | state=R schedstat=( 2618369678 12023043281 6559 ) utm=235 stm=26 core=0 HZ=100
+  | stack=0x7fffc700d000-0x7fffc700f000 stackSize=8188KB
+  | held mutexes=
+  native: #00 pc 000b8517  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #01 pc 0006b428  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #02 pc 00064908  /system/lib64/libbinder.so (android::IPCThreadState::transact+1272) (BuildId: 404ed6308cc41e47e1246a91ff68e31e)
+  native: #03 pc 0006418b  /system/lib64/libbinder.so (android::BpBinder::transact+171) (BuildId: 404ed6308cc41e47e1246a91ff68e31e)
+  native: #04 pc 0018d9fd  /system/lib64/libandroid_runtime.so (android_os_BinderProxy_transact+205) (BuildId: 58f47cb2665b829aa74415f458f1922a)
+  native: #05 pc 00391a4b  /apex/com.android.art/lib64/libart.so (art_quick_generic_jni_trampoline+219) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #06 pc 003784c4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+756) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #07 pc 003c535c  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke+204) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #08 pc 0056ddd0  /apex/com.android.art/lib64/libart.so (bool art::interpreter::DoCall<false>+2080) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #09 pc 0039ae32  /apex/com.android.art/lib64/libart.so (void art::interpreter::ExecuteSwitchImplCpp<false>+16546) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #10 pc 003937a5  /apex/com.android.art/lib64/libart.so (ExecuteSwitchImplAsm+5) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #11 pc 001c4f90  /system/framework/framework.jar (android.os.BinderProxy.transact)
+  native: #12 pc 00566017  /apex/com.android.art/lib64/libart.so (art::interpreter::Execute +647) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #13 pc 0091f056  /apex/com.android.art/lib64/libart.so (artQuickToInterpreterBridge+902) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #14 pc 00391bdc  /apex/com.android.art/lib64/libart.so (art_quick_to_interpreter_bridge+140) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #15 pc 00370f7d  /apex/com.android.art/lib64/libart.so (nterp_helper+9101) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #16 pc 001ac998  /system/framework/framework.jar (android.hardware.input.IInputManager$Stub$Proxy.getKeyCodeForKeyLocation+56)
+  native: #17 pc 00370f7d  /apex/com.android.art/lib64/libart.so (nterp_helper+9101) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #18 pc 001b28e0  /system/framework/framework.jar (android.hardware.input.InputManagerGlobal.getKeyCodeForKeyLocation+4)
+  native: #19 pc 0036fa88  /apex/com.android.art/lib64/libart.so (nterp_helper+3736) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #20 pc 001b10e8  /system/framework/framework.jar (android.view.InputDevice.getKeyCodeForKeyLocation+12)
+  native: #21 pc 003784c4  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+756) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #22 pc 003c535c  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke+204) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #23 pc 0056ddd0  /apex/com.android.art/lib64/libart.so (bool art::interpreter::DoCall<false>+2080) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #24 pc 0039ae32  /apex/com.android.art/lib64/libart.so (void art::interpreter::ExecuteSwitchImplCpp<false>+16546) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #25 pc 003937a5  /apex/com.android.art/lib64/libart.so (ExecuteSwitchImplAsm+5) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #26 pc 00008b30  /data/app/~~cyYArYhgrvVkVG7xd51GGA==/com.mohammad.pcultimate-d-1Lw_thrybc3y6PQBSGvA==/base.apk (com.limelight.binding.input.KeyboardTranslator$KeyboardMapping.<init>)
+  native: #27 pc 00566017  /apex/com.android.art/lib64/libart.so (art::interpreter::Execute +647) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #28 pc 0056d13e  /apex/com.android.art/lib64/libart.so (art::interpreter::ArtInterpreterToInterpreterBridge+110) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #29 pc 0056ddb6  /apex/com.android.art/lib64/libart.so (bool art::interpreter::DoCall<false>+2054) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #30 pc 0039ae32  /apex/com.android.art/lib64/libart.so (void art::interpreter::ExecuteSwitchImplCpp<false>+16546) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #31 pc 003937a5  /apex/com.android.art/lib64/libart.so (ExecuteSwitchImplAsm+5) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #32 pc 00009040  /data/app/~~cyYArYhgrvVkVG7xd51GGA==/com.mohammad.pcultimate-d-1Lw_thrybc3y6PQBSGvA==/base.apk (com.limelight.binding.input.KeyboardTranslator.onInputDeviceChanged)
+  native: #33 pc 00566017  /apex/com.android.art/lib64/libart.so (art::interpreter::Execute +647) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #34 pc 0056d13e  /apex/com.android.art/lib64/libart.so (art::interpreter::ArtInterpreterToInterpreterBridge+110) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #35 pc 0056ddb6  /apex/com.android.art/lib64/libart.so (bool art::interpreter::DoCall<false>+2054) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #36 pc 0039ae32  /apex/com.android.art/lib64/libart.so (void art::interpreter::ExecuteSwitchImplCpp<false>+16546) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #37 pc 003937a5  /apex/com.android.art/lib64/libart.so (ExecuteSwitchImplAsm+5) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #38 pc 001b1ae8  /system/framework/framework.jar (android.hardware.input.InputManagerGlobal$InputDeviceListenerDelegate.handleMessage)
+  native: #39 pc 00566017  /apex/com.android.art/lib64/libart.so (art::interpreter::Execute +647) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+--
+"main" prio=5 tid=1 Blocked
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x71b7ddd8 self=0x70d983fac6f0
+  | sysTid=520 nice=-2 cgrp=foreground sched=0/0 handle=0x70dbe7df44f8
+  | state=S schedstat=( 5239026188 34364894532 20070 ) utm=378 stm=145 core=0 HZ=100
+  | stack=0x7fffc700d000-0x7fffc700f000 stackSize=8188KB
+  | held mutexes=
+  at android.app.PropertyInvalidatedCache$AutoCorker.handleMessage(PropertyInvalidatedCache.java:1293)
+  - waiting to lock <0x06c77151> (a java.lang.Object) held by thread 10
+  at android.app.PropertyInvalidatedCache$AutoCorker.-$$Nest$mhandleMessage(unavailable:0)
+  at android.app.PropertyInvalidatedCache$AutoCorker$1.handleMessage(PropertyInvalidatedCache.java:1328)
+  at android.os.Handler.dispatchMessage(Handler.java:106)
+  at android.os.Looper.loopOnce(Looper.java:205)
+  at android.os.Looper.loop(Looper.java:294)
+  at com.android.server.SystemServer.run(SystemServer.java:970)
+  at com.android.server.SystemServer.main(SystemServer.java:664)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:949)
+
+"android.display" prio=5 tid=16 WaitingForLockInflation
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x133c0f20 self=0x70d983fdd1b0
+  | sysTid=542 nice=-3 cgrp=top-app sched=0/0 handle=0x70d8ac6e0cf0
+  | state=S schedstat=( 247135035 3059179706 1831 ) utm=16 stm=8 core=0 HZ=100
+  | stack=0x70d8ac5de000-0x70d8ac5e0000 stackSize=1035KB
+  | held mutexes=
+  native: #00 pc 0005db96  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+22) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #01 pc 003cf3eb  /apex/com.android.art/lib64/libart.so (art::ConditionVariable::WaitHoldingLocks+107) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #02 pc 0087ac41  /apex/com.android.art/lib64/libart.so (art::ThreadList::SuspendThreadByThreadId+657) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #03 pc 00718c08  /apex/com.android.art/lib64/libart.so (art::Monitor::InflateThinLocked+392) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #04 pc 00718f71  /apex/com.android.art/lib64/libart.so (art::Monitor::MonitorEnter+145) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #05 pc 0091df19  /apex/com.android.art/lib64/libart.so (artLockObjectFromCode+25) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  native: #06 pc 0038d7b2  /apex/com.android.art/lib64/libart.so (art_quick_lock_object_no_inline+82) (BuildId: b6dc79e02101ea00827a35a55ab6597a)
+  at android.content.res.ApkAssets.isUpToDate(ApkAssets.java:414)
+  - waiting for lock inflation of <0x02005f42> (a android.content.res.ApkAssets)
+  at android.app.ResourcesManager.loadApkAssets(ResourcesManager.java:459)
+  at android.app.ResourcesManager.-$$Nest$mloadApkAssets(unavailable:0)
+  at android.app.ResourcesManager$ApkAssetsSupplier.load(ResourcesManager.java:167)
+  at android.app.ResourcesManager.createApkAssetsSupplierNotLocked(ResourcesManager.java:1004)
+  at android.app.ResourcesManager.getResources(ResourcesManager.java:1125)
+  at android.app.ActivityThread.getTopLevelResources(ActivityThread.java:2597)
+  at android.app.ApplicationPackageManager.getResourcesForApplication(ApplicationPackageManager.java:2060)
+  at android.app.ApplicationPackageManager.getResourcesForApplication(ApplicationPackageManager.java:2046)
+  at com.android.server.input.KeyboardLayoutManager.visitKeyboardLayoutsInPackage(KeyboardLayoutManager.java:471)
+  at com.android.server.input.KeyboardLayoutManager.visitAllKeyboardLayouts(KeyboardLayoutManager.java:426)
+  at com.android.server.input.KeyboardLayoutManager.updateKeyboardLayouts(KeyboardLayoutManager.java:328)
+  at com.android.server.input.KeyboardLayoutManager.-$$Nest$mupdateKeyboardLayouts(KeyboardLayoutManager.java:0)
+--
+"main" prio=5 tid=1 Native
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x71b7ddd8 self=0x70d983fac6f0
+  | sysTid=1689 nice=0 cgrp=foreground sched=0/0 handle=0x70dbe7df44f8
+  | state=S schedstat=( 17313361 378632799 114 ) utm=0 stm=1 core=0 HZ=100
+  | stack=0x7fffc700d000-0x7fffc700f000 stackSize=8188KB
+  | held mutexes=
+  native: #00 pc 000b94da  /apex/com.android.runtime/lib64/bionic/libc.so (__epoll_pwait+10) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #01 pc 0000fa9f  /system/lib64/libutils.so (android::Looper::pollOnce+303) (BuildId: c777bd164e6d4a5c070cb5e2d9bb92e0)
+  native: #02 pc 00179ea3  /system/lib64/libandroid_runtime.so (android::android_os_MessageQueue_nativePollOnce+35) (BuildId: 58f47cb2665b829aa74415f458f1922a)
+  at android.os.MessageQueue.nativePollOnce(Native method)
+  at android.os.MessageQueue.next(MessageQueue.java:335)
+  at android.os.Looper.loopOnce(Looper.java:162)
+  at android.os.Looper.loop(Looper.java:294)
+  at android.app.ActivityThread.main(ActivityThread.java:8177)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+
+"ReferenceQueueDaemon" daemon prio=5 tid=8 Waiting
+  | group="system" sCount=1 ucsCount=0 flags=1 obj=0x12ec02b8 self=0x70d983faab20
+  | sysTid=1700 nice=4 cgrp=foreground sched=0/0 handle=0x70d8d133fcf0
+  | state=S schedstat=( 95274 19351090 2 ) utm=0 stm=0 core=0 HZ=100
+  | stack=0x70d8d123d000-0x70d8d123f000 stackSize=1035KB
+  | held mutexes=
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x02618bdd> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
+  - locked <0x02618bdd> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+
+"FinalizerDaemon" daemon prio=5 tid=9 Waiting
+  | group="system" sCount=1 ucsCount=0 flags=1 obj=0x12ec0330 self=0x70d983fcbb90
+  | sysTid=1701 nice=4 cgrp=foreground sched=0/0 handle=0x70d8d1236cf0
+  | state=S schedstat=( 71193 14665583 2 ) utm=0 stm=0 core=0 HZ=100
+  | stack=0x70d8d1134000-0x70d8d1136000 stackSize=1035KB
+  | held mutexes=
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x06141352> (a java.lang.Object)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:210)
+  - locked <0x06141352> (a java.lang.Object)
+  at java.lang.ref.ReferenceQueue.remove(ReferenceQueue.java:231)
+  at java.lang.Daemons$FinalizerDaemon.runInternal(Daemons.java:309)
+--
+"main" prio=5 tid=1 Native
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x71b7ddd8 self=0x70d983fac6f0
+  | sysTid=1058 nice=0 cgrp=foreground sched=0/0 handle=0x70dbe7df44f8
+  | state=S schedstat=( 777169478 20686582534 9358 ) utm=53 stm=23 core=1 HZ=100
+  | stack=0x7fffc700d000-0x7fffc700f000 stackSize=8188KB
+  | held mutexes=
+  native: #00 pc 000b8517  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #01 pc 0006b428  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216) (BuildId: fa337969c798946280caa45e2d71a2e7)
+  native: #02 pc 00064908  /system/lib64/libbinder.so (android::IPCThreadState::transact+1272) (BuildId: 404ed6308cc41e47e1246a91ff68e31e)
+  native: #03 pc 0006418b  /system/lib64/libbinder.so (android::BpBinder::transact+171) (BuildId: 404ed6308cc41e47e1246a91ff68e31e)
+  native: #04 pc 0018d9fd  /system/lib64/libandroid_runtime.so (android_os_BinderProxy_transact+205) (BuildId: 58f47cb2665b829aa74415f458f1922a)
+  at android.os.BinderProxy.transactNative(Native method)

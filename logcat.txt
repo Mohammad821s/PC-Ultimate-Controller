@@ -1,0 +1,356 @@
+/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.mohammad.pcultimate
+12-26 09:51:26.674 V/GraphicsEnvironment( 5391): ANGLE GameManagerService for com.mohammad.pcultimate: false
+12-26 09:51:26.674 V/GraphicsEnvironment( 5391): com.mohammad.pcultimate is not listed in per-application setting
+12-26 09:51:27.917 I/ActivityManager(  520): Background started FGS: Allowed [callingPackage: com.mohammad.pcultimate; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { act=start cmp=com.mohammad.pcultimate/.PcService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-26 09:51:29.201 W/mmad.pcultimate( 5391): Entry not found
+12-26 09:51:29.204 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{98ca817 com.android.cts.priv.ctsshim/10170} BLOCKED
+12-26 09:51:29.205 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{bb31b09 com.google.android.youtube/10139} BLOCKED
+12-26 09:51:29.205 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{6ec1c70 com.android.internal.display.cutout.emulation.corner/10025} BLOCKED
+12-26 09:51:29.206 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2af206e com.android.internal.display.cutout.emulation.double/10048} BLOCKED
+12-26 09:51:29.210 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3e6cf46 com.google.android.onetimeinitializer/10126} BLOCKED
+12-26 09:51:29.211 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{291c507 com.google.android.ext.shared/10100} BLOCKED
+12-26 09:51:29.212 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{c833634 com.android.internal.systemui.navbar.gestural_wide_back/10007} BLOCKED
+12-26 09:51:29.213 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{e9a1c5d com.android.virtualmachine.res/10177} BLOCKED
+12-26 09:51:29.216 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{93099d2 com.google.android.federatedcompute/10178} BLOCKED
+12-26 09:51:29.217 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2fbaaa3 com.android.managedprovisioning.auto_generated_rro_product__/10024} BLOCKED
+12-26 09:51:29.218 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3781a0 com.android.carrierconfig.auto_generated_rro_vendor__/10078} BLOCKED
+12-26 09:51:29.222 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2e12159 com.android.systemui.emulation.pixel_3_xl/10034} BLOCKED
+12-26 09:51:29.222 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5da811e com.android.systemui.emulation.pixel_4_xl/10059} BLOCKED
+12-26 09:51:29.223 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{54fe4b8 com.android.systemui.emulation.pixel_fold/10009} BLOCKED
+12-26 09:51:29.224 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{904a291 com.android.simappdialog.auto_generated_rro_product__/10030} BLOCKED
+12-26 09:51:29.225 W/mmad.pcultimate( 5391): Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (unsupported, reflection, allowed)
+12-26 09:51:29.225 W/mmad.pcultimate( 5391): Accessing hidden method Landroid/os/Trace;->traceBegin(JLjava/lang/String;)V (unsupported, reflection, allowed)
+12-26 09:51:29.225 W/mmad.pcultimate( 5391): Accessing hidden method Landroid/os/Trace;->traceEnd(J)V (unsupported, reflection, allowed)
+12-26 09:51:29.225 W/mmad.pcultimate( 5391): Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-26 09:51:29.226 W/mmad.pcultimate( 5391): Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-26 09:51:29.228 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{da795f6 com.android.htmlviewer/10114} BLOCKED
+12-26 09:51:29.228 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{24ffdf7 com.google.android.health.connect.backuprestore/10185} BLOCKED
+12-26 09:51:29.229 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f7a9464 com.android.systemui.auto_generated_rro_product__/10031} BLOCKED
+12-26 09:51:29.229 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d556a12 com.google.android.apps.messaging/10130} BLOCKED
+12-26 09:51:29.229 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{27c8293 com.google.android.soundpicker/10137} BLOCKED
+12-26 09:51:29.229 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f7e92d0 com.google.android.marvin.talkbackoverlay/10077} BLOCKED
+12-26 09:51:29.231 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{68012c9 com.google.android.configupdater/10129} BLOCKED
+12-26 09:51:29.232 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ab76dce com.android.internal.emulation.pixel_3a_xl/10044} BLOCKED
+12-26 09:51:29.232 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ee2b4ef com.android.internal.emulation.pixel_6_pro/10018} BLOCKED
+12-26 09:51:29.232 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{9820bfc com.android.internal.emulation.pixel_7_pro/10004} BLOCKED
+12-26 09:51:29.232 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{cee1285 com.android.internal.emulation.pixel_8_pro/10058} BLOCKED
+12-26 09:51:29.233 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2e098da com.android.internal.emulation.pixel_3a/10053} BLOCKED
+12-26 09:51:29.233 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{acfb10b com.android.internal.emulation.pixel_4a/10011} BLOCKED
+12-26 09:51:29.233 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{be1ebe8 com.android.internal.emulation.pixel_6a/10023} BLOCKED
+12-26 09:51:29.233 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2825201 com.android.internal.emulation.pixel_7a/10033} BLOCKED
+12-26 09:51:29.233 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3217e48 com.google.android.overlay.googlewebview/10049} BLOCKED
+12-26 09:51:29.233 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d6ce4e1 com.google.android.hotspot2.osulogin/10191} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{c203206 com.android.simappdialog/10112} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f9750c7 com.android.internal.display.cutout.emulation.hole/10073} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ef436f4 com.android.internal.display.cutout.emulation.tall/10065} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{b71ee1d com.android.internal.systemui.navbar.threebutton/10068} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{904bfe1 com.android.camera2/10145} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{72e3263 com.android.systemui.auto_generated_rro_vendor__/10076} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d97ce60 com.google.android.deskclock/10152} BLOCKED
+12-26 09:51:29.234 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3550978 com.android.internal.systemui.navbar.twobutton/10020} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2827106 com.google.android.gm/10140} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{75f28b6 com.android.internal.systemui.navbar.gestural_extra_wide_back/10045} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{78d4524 com.android.systemui.emulation.pixel_3/10015} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f988d com.android.systemui.emulation.pixel_4/10037} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{12d1a42 com.android.systemui.emulation.pixel_5/10071} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f407a53 com.android.systemui.emulation.pixel_6/10074} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2eb8f90 com.android.systemui.emulation.pixel_7/10072} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d6a3089 com.android.systemui.emulation.pixel_8/10070} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3f6988e com.android.nfc.auto_generated_rro_product__/10027} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{e4e68af com.android.printspooler/10103} BLOCKED
+12-26 09:51:29.235 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{1a214bc com.android.emergency.auto_generated_rro_product__/10041} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{6c7af9a com.google.android.connectivity.resources.goldfish.overlay/10079} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5a2e0cb com.android.dreams.basic/10104} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ed9c0a8 com.google.android.networkstack.tethering.emulator/10022} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{55a67c1 com.android.providers.settings.auto_generated_rro_product__/10002} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3612b66 com.google.android.as.oss/10122} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{27cbea7 com.android.traceur.auto_generated_rro_product__/10005} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{9e23c7 com.google.android.devicelockcontroller/10180} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d5e3f54 com.google.android.dialer/10128} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{296f752 com.android.internal.emulation.pixel_3/10046} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{50e7a23 com.android.internal.emulation.pixel_4/10060} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a72db20 com.android.internal.emulation.pixel_5/10012} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{c6b3cd9 com.android.internal.emulation.pixel_6/10038} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f09369e com.android.internal.emulation.pixel_7/10067} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{1c4957f com.android.internal.emulation.pixel_8/10039} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{57a894c com.google.android.captiveportallogin/10115} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{7c9cd95 com.android.musicfx/10088} BLOCKED
+12-26 09:51:29.236 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3ce1eaa com.google.android.apps.docs/10154} BLOCKED
+12-26 09:51:29.237 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a804ab9 com.google.android.apps.maps/10153} BLOCKED
+12-26 09:51:29.237 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d970a9b com.google.android.modulemetadata/10146} BLOCKED
+12-26 09:51:29.237 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d6cee38 com.google.android.markup/10135} BLOCKED
+12-26 09:51:29.237 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f46ae11 com.android.providers.settings.auto_generated_rro_vendor__/10080} BLOCKED
+12-26 09:51:29.270 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5260df4 com.google.android.rkpdapp/10176} BLOCKED
+12-26 09:51:29.270 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{1c79be9 com.google.android.contacts/10155} BLOCKED
+12-26 09:51:29.274 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a1eb5e4 com.android.server.telecom.auto_generated_rro_product__/10032} BLOCKED
+12-26 09:51:29.274 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{cd71a4d com.google.android.overlay.googleconfig/10055} BLOCKED
+12-26 09:51:29.275 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{627d902 com.android.chrome/10150} BLOCKED
+12-26 09:51:29.275 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ca23213 com.android.bips.auto_generated_rro_product__/10035} BLOCKED
+12-26 09:51:29.275 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a034c50 com.google.android.apps.customization.pixel/10144} BLOCKED
+12-26 09:51:29.276 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a880e49 com.google.android.tag/10082} BLOCKED
+12-26 09:51:29.276 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5be834e com.google.android.overlay.permissioncontroller/10003} BLOCKED
+12-26 09:51:29.277 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{70a2c9 com.google.android.partnersetup/10124} BLOCKED
+12-26 09:51:29.278 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a73dc6f com.google.android.apps.wallpaper.nexus/10141} BLOCKED
+12-26 09:51:29.285 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{d58dd7c com.google.android.apps.nexuslauncher/10169} BLOCKED
+12-26 09:51:29.297 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{c3a4605 com.google.android.nearby.halfsheet/10183} BLOCKED
+12-26 09:51:29.297 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{303865a com.android.theme.font.notoserifsource/10066} BLOCKED
+12-26 09:51:29.298 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f0bd08b com.google.android.safetycenter.resources/10186} BLOCKED
+12-26 09:51:29.301 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{8145568 com.android.internal.display.cutout.emulation.waterfall/10040} BLOCKED
+12-26 09:51:29.303 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{91e3d81 com.android.internal.systemui.navbar.transparent/10029} BLOCKED
+12-26 09:51:29.304 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{b63ae26 com.google.android.connectivity.resources/10182} BLOCKED
+12-26 09:51:29.304 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{fe4ea67 com.android.providers.contacts.auto_generated_rro_product__/10019} BLOCKED
+12-26 09:51:29.304 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{68d6014 com.google.android.feedback/10162} BLOCKED
+12-26 09:51:29.304 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{f030bd com.google.android.printservice.recommendation/10110} BLOCKED
+12-26 09:51:29.305 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{44c86b2 com.google.android.apps.photos/10147} BLOCKED
+12-26 09:51:29.305 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{2b2db7c com.google.android.calendar/10143} BLOCKED
+12-26 09:51:29.305 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{54bc603 com.google.android.documentsui/10098} BLOCKED
+12-26 09:51:29.305 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ea6980 com.android.systemui.emulation.pixel_3a_xl/10021} BLOCKED
+12-26 09:51:29.306 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{8f41bb9 com.android.systemui.emulation.pixel_6_pro/10063} BLOCKED
+12-26 09:51:29.306 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a785bfe com.android.systemui.emulation.pixel_7_pro/10054} BLOCKED
+12-26 09:51:29.306 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5babf5f com.android.systemui.emulation.pixel_8_pro/10001} BLOCKED
+12-26 09:51:29.309 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{94c9dac com.google.mainline.telemetry/10151} BLOCKED
+12-26 09:51:29.312 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{cb1ba75 com.android.carrierconfig.auto_generated_rro_product__/10064} BLOCKED
+12-26 09:51:29.312 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{9fa3a0a com.android.providers.partnerbookmarks/10101} BLOCKED
+12-26 09:51:29.313 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{af5f27b com.android.wallpaper.livepicker/10090} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{bbe898 com.android.providers.telephony.auto_generated_rro_product__/10062} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{e7088f1 com.android.phone.auto_generated_rro_vendor__/10081} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{b09ecd6 com.google.mainline.adservices/10136} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{ce73b57 com.android.imsserviceentitlement/10117} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{1649061 com.google.android.healthconnect.controller/10184} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{795ea99 com.android.internal.emulation.pixel_2_xl/10016} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3a5b15e com.android.internal.emulation.pixel_3_xl/10056} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{64b593f com.android.internal.emulation.pixel_4_xl/10047} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{900620c com.android.internal.emulation.pixel_fold/10006} BLOCKED
+12-26 09:51:29.314 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{4519755 com.android.bookmarkprovider/10113} BLOCKED
+12-26 09:51:29.321 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{397856a com.google.android.overlay.pixelconfigcommon/10014} BLOCKED
+12-26 09:51:29.321 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{c264a5b com.android.systemui.accessibility.accessibilitymenu.auto_generated_rro_product__/10050} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{45792f8 com.android.systemui.emulation.pixel_3a/10013} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{be153d1 com.android.systemui.emulation.pixel_4a/10000} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{3eee6a4 com.android.systemui.emulation.pixel_6a/10042} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{e61a9d3 com.android.systemui.emulation.pixel_7a/10017} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{82c791d com.google.android.settings.intelligence/10118} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{e897446 com.google.android.projection.gearhead/10123} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{16e631f com.google.android.uwb.resources/10173} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{db9c7dc com.android.cts.ctsshim/10171} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{72dd66c com.google.android.wifi.resources/10189} BLOCKED
+12-26 09:51:29.322 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{9616435 com.google.android.wifi.dialog/10190} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{fe00ca com.google.android.apps.wallpaper/10161} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{6a0123b com.google.android.odad/10121} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{c57ed58 com.android.settings.auto_generated_rro_product__/10028} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5d10eb1 com.android.internal.systemui.navbar.gestural/10051} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a635f96 com.google.android.apps.youtube.music/10156} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{7739717 com.android.bluetoothmidiservice/10108} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{70a8704 com.android.storagemanager.auto_generated_rro_product__/10026} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{92dc4ef com.google.android.cellbroadcastreceiver/10181} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{5b6e4ed com.android.phone.auto_generated_rro_product__/10061} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{4eddf22 android.auto_generated_rro_product__/10069} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{9908db3 com.android.internal.systemui.navbar.gestural_narrow_back/10052} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{a57dbfc com.google.android.inputmethod.latin/10142} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{92b0f70 android.auto_generated_rro_vendor__/10075} BLOCKED
+12-26 09:51:29.323 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{6a9e2e9 com.google.android.apps.restore/10120} BLOCKED
+12-26 09:51:29.399 I/ActivityManager(  520): Start proc 5480:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.mohammad.pcultimate/org.chromium.content.app.SandboxedProcessService0:0}
+12-26 09:51:29.528 D/ConnectivityService(  520): requestNetwork for uid/pid:10192/5391 activeRequest: null callbackRequest: 129 [NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.mohammad.pcultimate UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-26 09:51:29.538 D/WifiNetworkFactory(  520): got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.mohammad.pcultimate UnderlyingNetworks: Null] ]
+12-26 09:51:29.538 D/UntrustedWifiNetworkFactory(  520): got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.mohammad.pcultimate UnderlyingNetworks: Null] ]
+12-26 09:51:29.538 D/OemPaidWifiNetworkFactory(  520): got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.mohammad.pcultimate UnderlyingNetworks: Null] ]
+12-26 09:51:29.538 D/MultiInternetWifiNetworkFactory(  520): got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.mohammad.pcultimate UnderlyingNetworks: Null] ]
+12-26 09:51:29.832 D/CoreBackPreview(  520): Window{f199df0 u0 com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@46ee0e1, mPriority=0, mIsAnimationCallback=false}
+12-26 09:51:31.285 W/ziparchive(  520): Unable to open '/data/app/~~cyYArYhgrvVkVG7xd51GGA==/com.mohammad.pcultimate-d-1Lw_thrybc3y6PQBSGvA==/base.dm': No such file or directory
+12-26 09:51:31.286 I/ActivityTaskManager(  520): Displayed com.mohammad.pcultimate/.MainActivity for user 0: +6s941ms
+12-26 09:51:31.377 W/InputManager-JNI(  520): Input channel object 'e30cdfa Splash Screen com.mohammad.pcultimate (client)' was disposed without first being removed with the input manager!
+12-26 09:51:31.389 D/CoreBackPreview(  520): Window{e30cdfa u0 Splash Screen com.mohammad.pcultimate EXITING}: Setting back callback null
+12-26 09:51:31.647 I/MediaSessionStack(  520): addSession to bottom of stack | record: com.mohammad.pcultimate/PcUltimate (userId=0)
+12-26 09:51:31.650 D/MediaSessionService(  520): Media button session is changed to com.mohammad.pcultimate/PcUltimate (userId=0)
+12-26 09:51:31.663 I/MediaPlayerList( 1029): Adding wrapped media player: com.mohammad.pcultimate at key: 2
+12-26 09:51:31.663 I/MediaPlayerList( 1029): onMediaKeyEventSessionChanged: token=com.mohammad.pcultimate
+12-26 09:51:31.664 D/MediaPlayerList( 1029): setActivePlayer(): setting player to com.mohammad.pcultimate
+12-26 09:51:31.709 I/MediaPlayerList( 1029): Adding wrapped media player: com.mohammad.pcultimate at key: 2
+12-26 09:51:31.709 I/MediaPlayerList( 1029): onMediaKeyEventSessionChanged: token=com.mohammad.pcultimate
+12-26 09:51:31.714 D/MediaPlayerList( 1029): setActivePlayer(): setting player to com.mohammad.pcultimate
+12-26 09:51:31.715 I/MediaSessionService(  520): tempAllowlistTargetPkgIfPossible callingPackage:com.google.android.bluetooth targetPackage:com.mohammad.pcultimate reason:MediaSessionRecord:android.support.v4.media.session.command.GET_EXTRA_BINDER [WIU] [FGS]
+12-26 09:51:31.770 D/MediaPlayerList( 1029): onActiveSessionsChanged: controller: com.mohammad.pcultimate
+12-26 09:51:31.777 D/MediaPlayerList( 1029): onActiveSessionsChanged: controller: com.mohammad.pcultimate
+12-26 09:51:31.959 D/MediaResumeListener(  838): Checking for service component for com.mohammad.pcultimate
+12-26 09:51:33.258 W/AudioMediaPlayerWrapper( 1029): onMetadataChanged(): com.mohammad.pcultimate tried to update with no new data
+12-26 09:51:33.259 W/AudioMediaPlayerWrapper( 1029): onMetadataChanged(): com.mohammad.pcultimate tried to update with no new data
+12-26 09:51:33.270 V/AudioMediaPlayerWrapper( 1029): onPlaybackStateChanged(): com.mohammad.pcultimate : PlaybackState {state=PAUSED(2), position=-1, buffered position=0, speed=1.0, updated=200896, actions=566, custom actions=[], active item id=-1, error=null}
+12-26 09:51:33.271 W/AudioMediaPlayerWrapper( 1029): onPlaybackStateChanged(): com.mohammad.pcultimate tried to update with no new data
+12-26 09:51:33.271 V/AudioMediaPlayerWrapper( 1029): onPlaybackStateChanged(): com.mohammad.pcultimate : PlaybackState {state=PAUSED(2), position=-1, buffered position=0, speed=1.0, updated=200896, actions=566, custom actions=[], active item id=-1, error=null}
+12-26 09:51:33.271 W/AudioMediaPlayerWrapper( 1029): onPlaybackStateChanged(): com.mohammad.pcultimate tried to update with no new data
+12-26 09:51:33.496 W/UsageStatsService(  520): Unexpected activity event reported! (com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity event : 23 instanceId : 120953275)
+12-26 09:51:34.102 D/ProfileInstaller( 5391): Installing profile for com.mohammad.pcultimate
+12-26 09:51:35.316 I/mmad.pcultimate( 5391): Background concurrent copying GC freed 176095(8426KB) AllocSpace objects, 14(348KB) LOS objects, 49% free, 9389KB/18MB, paused 29us,9us total 135.072ms
+12-26 09:51:36.163 I/com.limelight.LimeLog( 5391): https://10.0.2.2:47984/applist?uniqueid=0123456789ABCDEF&uuid=2517b813-b3d5-4a6a-b813-e063a05c43f0 -> <?xml version="1.0" encoding="utf-8"?>
+12-26 09:51:36.163 I/com.limelight.LimeLog( 5391): <root status_code="200"><App><IsHdrSupported>0</IsHdrSupported><AppTitle>Desktop</AppTitle><ID>881448767</ID></App><App><IsHdrSupported>0</IsHdrSupported><AppTitle>Low Res Desktop</AppTitle><ID>303580669</ID></App><App><IsHdrSupported>0</IsHdrSupported><AppTitle>Steam Big Picture</AppTitle><ID>1093255277</ID></App></root>
+12-26 09:51:36.251 V/SplashScreenExceptionList(  520): SplashScreen checking exception for package com.mohammad.pcultimate (target sdk:34) -> false
+12-26 09:51:36.253 V/WindowManagerShell(  838): Transition requested: android.os.BinderProxy@9b6e5ed TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=true baseIntent=Intent { flg=0x10800000 cmp=com.mohammad.pcultimate/.PlayActivity } baseActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity} topActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity} origActivity=null realActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity} numActivities=1 lastActiveTime=203885 supportsMultiWindow=true resizeMode=2 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@f3c4c22} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{2af6b3 com.mohammad.pcultimate.PlayActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-26 09:51:36.254 I/ActivityTaskManager(  520): START u0 {cmp=com.mohammad.pcultimate/.PlayActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-26 09:51:36.299 D/CoreBackPreview(  520): Window{f0c609c u0 Splash Screen com.mohammad.pcultimate}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@cc58e7a, mPriority=0, mIsAnimationCallback=false}
+12-26 09:51:36.522 V/WindowManager(  520): Sent Transition #11 createdAt=12-26 09:51:36.233 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=true baseIntent=Intent { flg=0x10800000 cmp=com.mohammad.pcultimate/.PlayActivity } baseActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity} topActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity} origActivity=null realActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity} numActivities=1 lastActiveTime=203885 supportsMultiWindow=true resizeMode=2 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{c3c82a0 Task{43edd70 #11 type=standard I=com.mohammad.pcultimate/.PlayActivity}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{d508e59 com.mohammad.pcultimate.PlayActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-26 09:51:36.523 V/WindowManager(  520):     info={id=11 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{c3c82a0 Task{43edd70 #11 type=standard I=com.mohammad.pcultimate/.PlayActivity}}} m=OPEN f=NONE leash=Surface(name=Task=11)/@0xf0372d2 sb=Rect(0, 0 - 1280, 800) eb=Rect(0, 0 - 1280, 800) d=0},{WCT{RemoteToken{b3466a Task{53d51a2 #10 type=standard A=10192:com.mohammad.pcultimate}}} m=TO_BACK f=NONE leash=Surface(name=Task=10)/@0x183f281 sb=Rect(0, 0 - 1280, 800) eb=Rect(0, 0 - 1280, 800) d=0}]}
+12-26 09:51:36.619 I/com.limelight.LimeLog( 5391): Using Android O+ native mouse capture
+12-26 09:51:36.623 I/com.limelight.LimeLog( 5391): OpenGL ES version: 196608
+12-26 09:51:36.623 I/com.limelight.LimeLog( 5391): Added omx.nvidia/c2.nvidia to reference frame invalidation support list
+12-26 09:51:36.623 I/com.limelight.LimeLog( 5391): Added omx.qcom/c2.qti to reference frame invalidation support list
+12-26 09:51:36.628 I/com.limelight.LimeLog( 5391): Examining decoder capabilities of c2.goldfish.h264.decoder (round 1)
+12-26 09:51:36.630 I/com.limelight.LimeLog( 5391): Skipping decoder that lacks FEATURE_LowLatency for round 1
+12-26 09:51:36.630 I/com.limelight.LimeLog( 5391): Examining decoder capabilities of c2.android.avc.decoder (round 1)
+12-26 09:51:36.630 I/com.limelight.LimeLog( 5391): Skipping decoder that lacks FEATURE_LowLatency for round 1
+12-26 09:51:36.631 I/com.limelight.LimeLog( 5391): Examining decoder capabilities of c2.goldfish.h264.decoder (round 2)
+12-26 09:51:36.631 I/com.limelight.LimeLog( 5391): Decoder c2.goldfish.h264.decoder supports required profile
+12-26 09:51:36.632 I/com.limelight.LimeLog( 5391): Selected AVC decoder: c2.goldfish.h264.decoder
+12-26 09:51:36.632 I/com.limelight.LimeLog( 5391): Examining decoder capabilities of c2.goldfish.hevc.decoder (round 1)
+12-26 09:51:36.632 I/com.limelight.LimeLog( 5391): Skipping decoder that lacks FEATURE_LowLatency for round 1
+12-26 09:51:36.632 I/com.limelight.LimeLog( 5391): Examining decoder capabilities of c2.android.hevc.decoder (round 1)
+12-26 09:51:36.634 I/com.limelight.LimeLog( 5391): Skipping decoder that lacks FEATURE_LowLatency for round 1
+12-26 09:51:36.635 I/com.limelight.LimeLog( 5391): Examining decoder capabilities of c2.goldfish.hevc.decoder (round 2)
+12-26 09:51:36.636 I/com.limelight.LimeLog( 5391): Media performance class: 0
+12-26 09:51:36.636 I/com.limelight.LimeLog( 5391): Selected HEVC decoder: c2.goldfish.hevc.decoder
+12-26 09:51:36.636 I/com.limelight.LimeLog( 5391): No AV1 decoder found
+12-26 09:51:36.645 W/mmad.pcultimate( 5391): type=1400 audit(0.0:43): avc:  denied  { read } for  name="system" dev="sysfs" ino=9 scontext=u:r:untrusted_app:s0:c192,c256,c512,c768 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0 app=com.mohammad.pcultimate
+12-26 09:51:36.653 I/com.limelight.LimeLog( 5391): Decoder c2.goldfish.h264.decoder will use direct submit
+12-26 09:51:36.653 I/com.limelight.LimeLog( 5391): Decoder c2.goldfish.h264.decoder wants 1 slices per frame
+12-26 09:51:36.668 I/com.limelight.LimeLog( 5391): Decoder c2.goldfish.hevc.decoder wants 1 slices per frame
+12-26 09:51:36.668 I/com.limelight.LimeLog( 5391): Requesting 1 slices per frame
+12-26 09:51:36.673 D/MediaCodec( 5391): flushMediametrics
+12-26 09:51:36.674 I/com.limelight.LimeLog( 5391): Enumerated 0 gamepads
+12-26 09:51:36.674 I/com.limelight.LimeLog( 5391): Current display mode: 2560x1600x60.000004
+12-26 09:51:36.674 I/com.limelight.LimeLog( 5391): Examining display mode: 2560x1600x60.000004
+12-26 09:51:36.675 I/com.limelight.LimeLog( 5391): Best display mode: 2560x1600x60.000004
+12-26 09:51:36.676 I/com.limelight.LimeLog( 5391): Current display mode is already the best display mode
+12-26 09:51:36.678 I/com.limelight.LimeLog( 5391): Display refresh rate: 60.000004
+12-26 09:51:36.686 I/com.limelight.LimeLog( 5391): Enumerated 0 gamepads
+12-26 09:51:36.699 D/MediaCodec( 5391): flushMediametrics
+12-26 09:51:36.699 W/MediaCodec( 5391): no metrics handle found
+12-26 09:51:37.430 D/CoreBackPreview(  520): Window{5a998d7 u0 com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2fa7a1, mPriority=0, mIsAnimationCallback=false}
+12-26 09:51:37.489 D/GameManagerService(  520): No-op for attempt to set game state for non-game app: com.mohammad.pcultimate
+12-26 09:51:37.501 W/InputManager-JNI(  520): Input channel object 'f0c609c Splash Screen com.mohammad.pcultimate (client)' was disposed without first being removed with the input manager!
+12-26 09:51:37.502 D/CoreBackPreview(  520): Window{f0c609c u0 Splash Screen com.mohammad.pcultimate EXITING}: Setting back callback null
+12-26 09:51:37.778 I/ActivityTaskManager(  520): Displayed com.mohammad.pcultimate/.PlayActivity for user 0: +1s551ms
+12-26 09:51:38.346 I/com.limelight.LimeLog( 5391): https://10.0.2.2:47984/resume?appid=881448767&mode=1280x720x30&additionalStates=1&sops=0&rikey=5143E2D4B18E23ABE8941C4EC7CBBCF8&rikeyid=-2138512407&localAudioPlayMode=0&surroundAudioInfo=196610&remoteControllersBitmap=0&gcmap=0&gcpersist=0&corever=1&uniqueid=0123456789ABCDEF&uuid=04399fe3-bb0a-4a9a-ae48-c97057af62d4 -> <?xml version="1.0" encoding="utf-8"?>
+12-26 09:51:38.346 I/com.limelight.LimeLog( 5391): <root status_code="200"><sessionUrl0>rtspenc://127.0.0.1:48010</sessionUrl0><resume>1</resume></root>
+12-26 09:51:38.347 I/com.limelight.LimeLog( 5391): Resumed existing game session
+12-26 09:51:38.545 W/Thread-5( 5391): type=1400 audit(0.0:44): avc:  denied  { read } for  name="system" dev="sysfs" ino=9 scontext=u:r:untrusted_app:s0:c192,c256,c512,c768 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0 app=com.mohammad.pcultimate
+12-26 09:51:38.549 I/com.limelight.LimeLog( 5391): Adaptive playback supported (FEATURE_AdaptivePlayback)
+12-26 09:51:38.549 I/com.limelight.LimeLog( 5391): Decoder supports fused IDR frames (FEATURE_AdaptivePlayback)
+12-26 09:51:38.549 I/com.limelight.LimeLog( 5391): Decoder configuration try: 0
+12-26 09:51:38.554 I/com.limelight.LimeLog( 5391): Configuring with format: {max-height=720, color-transfer=3, vdec-lowlatency=1, max-width=1280, low-latency=1, mime=video/avc, width=1280, color-range=2, priority=0, frame-rate=30, color-standard=1, height=720}
+12-26 09:51:38.554 D/MediaCodec( 5391): flushMediametrics
+12-26 09:51:38.554 I/MediaCodec( 5391): [c2.goldfish.h264.decoder] setting surface generation to 5520385
+12-26 09:51:38.556 I/com.limelight.LimeLog( 5391): Input format: {crop-right=1279, crop-bottom=719, level=65536, mime=video/avc, profile=65536, width=1280, crop-left=0, crop-top=0, max-input-size=6291456, height=720}
+12-26 09:51:38.576 I/com.limelight.LimeLog( 5391): Using codec c2.goldfish.h264.decoder for hardware decoding video/avc
+12-26 09:51:38.643 I/com.limelight.LimeLog( 5391): Audio channel config: 0xC
+12-26 09:51:38.655 I/com.limelight.LimeLog( 5391): Audio track configuration: 1920 true
+12-26 09:51:38.667 I/com.limelight.LimeLog( 5391): Display HDR mode: disabled
+12-26 09:51:38.725 D/GameManagerService(  520): No-op for attempt to set game state for non-game app: com.mohammad.pcultimate
+12-26 09:51:39.033 I/com.limelight.LimeLog( 5391): Patching num_ref_frames in SPS
+12-26 09:51:39.033 I/com.limelight.LimeLog( 5391): Patching bitstream restrictions
+12-26 09:51:39.102 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 59 ms
+12-26 09:51:39.201 I/com.limelight.LimeLog( 5391): Output format changed
+12-26 09:51:39.202 I/com.limelight.LimeLog( 5391): New output format: {crop-right=1279, max-height=720, sar-width=1, color-format=2130708361, mime=video/raw, color-standard=1, color-transfer=3, sar-height=1, crop-bottom=719, max-width=1280, crop-left=0, width=1280, color-range=2, crop-top=0, rotation-degrees=0, height=720}
+12-26 09:51:39.251 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 49 ms
+12-26 09:51:39.409 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 93 ms
+12-26 09:51:39.477 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 68 ms
+12-26 09:51:39.565 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 88 ms
+12-26 09:51:39.610 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 24 ms
+12-26 09:51:39.682 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 23 ms
+12-26 09:51:39.743 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 53 ms
+12-26 09:51:40.175 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 429 ms
+12-26 09:51:40.284 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 69 ms
+12-26 09:51:40.404 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 36 ms
+12-26 09:51:40.480 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 71 ms
+12-26 09:51:40.614 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 133 ms
+12-26 09:51:40.823 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 64 ms
+12-26 09:51:40.984 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 146 ms
+12-26 09:51:41.057 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 48 ms
+12-26 09:51:42.809 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 48 ms
+12-26 09:51:43.203 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 79 ms
+12-26 09:51:43.588 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 165 ms
+12-26 09:51:43.721 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 54 ms
+12-26 09:51:43.813 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 69 ms
+12-26 09:51:43.897 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 24 ms
+12-26 09:51:44.044 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 144 ms
+12-26 09:51:44.246 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 36 ms
+12-26 09:51:44.326 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 40 ms
+12-26 09:51:44.390 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 24 ms
+12-26 09:51:44.412 I/AppsFilter(  520): interaction: PackageSetting{a7d1752 com.mohammad.pcultimate/10192} -> PackageSetting{db6a69c com.google.android.contacts/10155} BLOCKED
+12-26 09:51:44.534 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 112 ms
+12-26 09:51:44.663 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 123 ms
+12-26 09:51:45.033 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 81 ms
+12-26 09:51:45.106 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 24 ms
+12-26 09:51:45.215 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 98 ms
+12-26 09:51:45.425 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 205 ms
+12-26 09:51:45.549 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 21 ms
+12-26 09:51:46.474 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 68 ms
+12-26 09:51:46.742 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 74 ms
+12-26 09:51:47.552 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 21 ms
+12-26 09:51:47.771 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 29 ms
+12-26 09:51:47.915 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 57 ms
+12-26 09:51:48.705 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 65 ms
+12-26 09:51:48.861 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 80 ms
+12-26 09:51:49.632 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 27 ms
+12-26 09:51:51.852 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 49 ms
+12-26 09:51:52.436 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 33 ms
+12-26 09:51:52.481 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 35 ms
+12-26 09:51:53.950 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 58 ms
+12-26 09:51:54.324 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 167 ms
+12-26 09:51:54.441 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 98 ms
+12-26 09:51:54.477 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 30 ms
+12-26 09:51:54.860 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 73 ms
+12-26 09:51:55.377 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 27 ms
+12-26 09:51:55.814 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 26 ms
+12-26 09:51:55.959 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 44 ms
+12-26 09:51:56.079 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 105 ms
+12-26 09:51:56.210 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 85 ms
+12-26 09:51:56.286 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 54 ms
+12-26 09:51:56.346 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 47 ms
+12-26 09:51:56.547 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 20 ms
+12-26 09:51:56.703 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 43 ms
+12-26 09:51:56.707 D/GameManagerService(  520): No-op for attempt to set game state for non-game app: com.mohammad.pcultimate
+12-26 09:51:56.736 W/com.limelight.LimeLog( 5391): Dequeue input buffer ran long: 22 ms
+12-26 09:51:57.137 D/GameManagerService(  520): No-op for attempt to set game state for non-game app: com.mohammad.pcultimate
+12-26 09:51:57.289 D/GameManagerService(  520): No-op for attempt to set game state for non-game app: com.mohammad.pcultimate
+12-26 09:51:57.413 W/MessageQueue( 5391): 	at com.limelight.binding.video.MediaCodecDecoderRenderer.prepareForStop(MediaCodecDecoderRenderer.java:1203)
+12-26 09:51:57.413 W/MessageQueue( 5391): 	at com.limelight.binding.video.MediaCodecDecoderRenderer.stop(MediaCodecDecoderRenderer.java:1219)
+12-26 09:51:57.413 W/MessageQueue( 5391): 	at com.limelight.nvstream.jni.MoonBridge.bridgeDrStop(MoonBridge.java:210)
+12-26 09:51:57.413 W/MessageQueue( 5391): 	at com.limelight.nvstream.jni.MoonBridge.stopConnection(Native Method)
+12-26 09:51:57.413 W/MessageQueue( 5391): 	at com.limelight.nvstream.NvConnection.stop(NvConnection.java:96)
+12-26 09:51:57.413 W/MessageQueue( 5391): 	at com.limelight.Game$7.run(Game.java:2257)
+12-26 09:51:57.468 I/MediaCodec( 5391): [c2.goldfish.h264.decoder] setting surface generation to 5520386
+12-26 09:51:57.471 D/CCodecBufferChannel( 5391): [c2.goldfish.h264.decoder#595] MediaCodec discarded an unknown buffer
+12-26 09:51:57.471 D/CCodecBufferChannel( 5391): [c2.goldfish.h264.decoder#595] MediaCodec discarded an unknown buffer
+12-26 09:51:57.471 D/CCodecBufferChannel( 5391): [c2.goldfish.h264.decoder#595] MediaCodec discarded an unknown buffer
+12-26 09:51:57.472 D/CCodecBufferChannel( 5391): [c2.goldfish.h264.decoder#595] MediaCodec discarded an unknown buffer
+12-26 09:51:57.472 D/CCodecBufferChannel( 5391): [c2.goldfish.h264.decoder#595] MediaCodec discarded an unknown buffer
+12-26 09:51:57.529 D/MediaCodec( 5391): flushMediametrics
+12-26 09:51:57.536 D/MediaCodec( 5391): flushMediametrics
+12-26 09:51:57.536 W/MediaCodec( 5391): no metrics handle found
+12-26 09:51:57.686 I/ActivityTaskManager(  520): Activity reported stop, but no longer stopping: ActivityRecord{5df983b u0 com.mohammad.pcultimate/.PlayActivity t11 f}} DESTROYING
+12-26 09:51:57.694 D/CoreBackPreview(  520): Window{5a998d7 u0 com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity}: Setting back callback null
+12-26 09:51:57.696 W/InputManager-JNI(  520): Input channel object '5a998d7 com.mohammad.pcultimate/com.mohammad.pcultimate.PlayActivity (client)' was disposed without first being removed with the input manager!
+12-26 09:51:58.249 D/MediaCodecList( 5707): codecHandlesFormat: no format, so no extra checks
+12-26 09:51:58.490 D/MediaCodec( 5707): flushMediametrics
+12-26 09:51:58.609 D/CCodecBufferChannel( 5707): [c2.android.vorbis.decoder#780] MediaCodec discarded an unknown buffer
+12-26 09:51:58.610 D/CCodecBufferChannel( 5707): [c2.android.vorbis.decoder#780] MediaCodec discarded an unknown buffer
+12-26 09:51:58.610 D/CCodecBufferChannel( 5707): [c2.android.vorbis.decoder#780] MediaCodec discarded an unknown buffer
+12-26 09:51:58.618 D/MediaCodec( 5707): flushMediametrics
+12-26 09:51:58.682 D/MediaCodecList( 5707): codecHandlesFormat: no format, so no extra checks
+12-26 09:51:58.710 D/MediaCodec( 5707): flushMediametrics
+12-26 09:51:58.738 D/MediaCodec( 5707): flushMediametrics
+12-26 09:51:58.741 D/MediaCodecList( 5707): codecHandlesFormat: no format, so no extra checks
+12-26 09:51:58.751 D/MediaCodec( 5707): flushMediametrics
+12-26 09:51:58.764 D/CCodecBufferChannel( 5707): [c2.android.vorbis.decoder#328] MediaCodec discarded an unknown buffer
+12-26 09:51:58.764 D/CCodecBufferChannel( 5707): [c2.android.vorbis.decoder#328] MediaCodec discarded an unknown buffer
+12-26 09:51:58.764 D/CCodecBufferChannel( 5707): [c2.android.vorbis.decoder#328] MediaCodec discarded an unknown buffer
+12-26 09:51:58.773 D/MediaCodec( 5707): flushMediametrics
+12-26 09:52:01.927 I/ActivityTaskManager(  520): START u0 {flg=0x10000000 cmp=com.mohammad.pcultimate/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-26 09:52:01.930 D/WindowManagerShell( 5707): onActivityRestartAttempt: ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity}
+12-26 09:52:01.934 V/WindowManagerShell( 5707): Transition requested: android.os.BinderProxy@b4e634e TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=true baseIntent=Intent { act=com.mohammad.pcultimate.PLAY flg=0x10000000 cmp=com.mohammad.pcultimate/.MainActivity } baseActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity} topActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity} origActivity=null realActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity} numActivities=1 lastActiveTime=203885 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@ef63c6f} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{21bbd7c com.mohammad.pcultimate.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-26 09:52:02.431 W/ziparchive(  520): Unable to open '/data/app/~~cyYArYhgrvVkVG7xd51GGA==/com.mohammad.pcultimate-d-1Lw_thrybc3y6PQBSGvA==/base.dm': No such file or directory
+12-26 09:52:02.444 V/WindowManager(  520): Sent Transition #16 createdAt=12-26 09:52:01.915 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=true baseIntent=Intent { act=com.mohammad.pcultimate.PLAY flg=0x10000000 cmp=com.mohammad.pcultimate/.MainActivity } baseActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity} topActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity} origActivity=null realActivity=ComponentInfo{com.mohammad.pcultimate/com.mohammad.pcultimate.MainActivity} numActivities=1 lastActiveTime=203885 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{b3466a Task{53d51a2 #10 type=standard A=10192:com.mohammad.pcultimate}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{bc5775b com.mohammad.pcultimate.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-26 09:52:02.444 V/WindowManager(  520):     info={id=16 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{b3466a Task{53d51a2 #10 type=standard A=10192:com.mohammad.pcultimate}}} m=TO_FRONT f=MOVE_TO_TOP leash=Surface(name=Task=10)/@0x2e9f407 sb=Rect(0, 0 - 1280, 800) eb=Rect(0, 0 - 1280, 800) d=0},{WCT{RemoteToken{bffe51c Task{57a096e #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xe2db07a sb=Rect(0, 0 - 1280, 800) eb=Rect(0, 0 - 1280, 800) d=0}]}
+12-26 09:52:02.627 I/ImeTracker(  520): com.mohammad.pcultimate:31ce1230: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-26 09:52:02.627 I/ImeTracker(  520): com.mohammad.pcultimate:31ce1230: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 09:52:02.733 I/GoogleInputMethodService( 1485): GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=com.mohammad.pcultimate fieldId=0 fieldName=null extras=null}, false)
+12-26 09:52:02.925 D/nativeloader( 5707): Configuring clns-7 for other apk . target_sdk_version=34, uses_libraries=, library_path=/data/app/~~cyYArYhgrvVkVG7xd51GGA==/com.mohammad.pcultimate-d-1Lw_thrybc3y6PQBSGvA==/lib/x86_64:/data/app/~~cyYArYhgrvVkVG7xd51GGA==/com.mohammad.pcultimate-d-1Lw_thrybc3y6PQBSGvA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-26 09:52:03.143 D/MediaResumeListener( 5707): Checking for service component for com.mohammad.pcultimate
