@@ -21,3 +21,4 @@ pc/voice_dir.txt
 pc/voice_clips/
 pc/tls_cert.pem
 pc/tls_key.pem
+hang.log

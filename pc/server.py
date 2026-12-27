@@ -9,6 +9,7 @@ import base64
 import contextlib
 import hashlib
 import ctypes
+import faulthandler
 import json
 import os
 import re
@@ -23,6 +24,7 @@ from ctypes import wintypes
 import websockets
 
 import cam
+import health
 import mic
 
 VERSION = "dev"  # replaced with the build number by the release workflow
@@ -2135,6 +2137,33 @@ def raise_priority():
         log(f"priority unchanged ({ctypes.get_last_error()})")
 
 
+async def heartbeat():
+    """If the program freezes for 45 s, what every thread was doing is written to hang.log (function names only)."""
+    path = os.path.join(paths.DATA, "hang.log")
+    try:
+        if os.path.getsize(path) > 200_000:
+            os.remove(path)
+    except OSError:
+        pass
+    with open(path, "a") as f:
+        try:
+            while True:
+                faulthandler.dump_traceback_later(45, file=f)
+                await asyncio.sleep(10)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+
+
+def start_watchdog():
+    if IS_MAC:  # launchd already restarts it
+        return
+    port, tls = (SECURE_PORT, 1) if fingerprint else (PORT, 0)
+    try:
+        health.start(["--watch", str(os.getpid()), str(port), str(tls)])
+    except OSError as e:
+        log(f"watchdog off: {e!r}")
+
+
 async def main():
     replace_old_instance()
     wipe_old_log(CONFIG, save_config)
@@ -2170,11 +2199,17 @@ async def main():
                         "A box will appear here asking you to allow the phone - choose Yes.")
         asyncio.create_task(media_watcher())
         asyncio.create_task(key_watchdog())
+        asyncio.create_task(heartbeat())
+        start_watchdog()
         start_remote()
         await asyncio.Future()
 
 
 if __name__ == "__main__":
+    if "--watch" in sys.argv:  # the second process: see health.py
+        pid, port, tls = map(int, sys.argv[sys.argv.index("--watch") + 1:][:3])
+        health.watch(pid, PID_PATH, port, tls, lambda: health.start([]), log)
+        sys.exit(0)
     if "--phone-link" in sys.argv:
         write_phone_page()
         sys.exit(0)

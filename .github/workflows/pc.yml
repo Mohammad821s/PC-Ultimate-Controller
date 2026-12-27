@@ -26,5 +26,6 @@ jobs:
       - run: python -u test_relay.py
       - run: python -u test_silence.py
       - run: python -u test_priority.py
+      - run: python -u test_health.py
       - name: The pointer goes to the middle of the screen
         run: python -u test_center.py
