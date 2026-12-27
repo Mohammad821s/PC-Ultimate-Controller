@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="padTouchMouse" value="false" />
+    <boolean name="buttonsVibrate" value="true" />
+    <int name="rumbleStrength" value="100" />
+    <boolean name="padMouse" value="true" />
+    <string name="cert">MIIC0jCCAbqgAwIBAgIUdyx/+qeu2aWrXm/JZbmj/6vI9tgwDQYJKoZIhvcNAQELBQAwIzEhMB8GA1UEAwwYU3Vuc2hpbmUgR2FtZXN0cmVhbSBIb3N0MB4XDTI2MTIyNzIyMDQ0MFoXDTQ2MTIyMjIyMDQ0MFowIzEhMB8GA1UEAwwYU3Vuc2hpbmUgR2FtZXN0cmVhbSBIb3N0MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyF8vQPo8iuIiHCINOmBnzsoZK6R8glfTp3fhSF1d7iu3OLOsV7En6xGeXl6Jt/Hr2zcnT8QDPqQXDJ9O36j3OyU+Q1NMehXCNFMgupQhuFezWg/Q9GMEtNHaoT+9NHIOVsUeukn+TSRGLjIeMWSJtpZUPjlx2Atrc+27zBEQmZGlKmtVmJKbXtEL5ELaQcL7P8POzFOzZSiwVleBVOE6PJvf6dA2K+0i6i13DEQos4PY0xFHWpC7QIdSZ17qFieJlNUZzdU2+vXhZOghC/ghgBkUvpP/9Ry8ynq4fK5WSosdglSb76VFQEGCqXBG2mdJBPxNO01+FKsBEBi+NvQqlwIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQBC/5hVfJkKWOCBZx1DiDDV5lXbnq+8+Jaezg3Zo9MpTkxtta94OLK0YGdckgv5tIQptenr8U8LUVwELUWGssIBn58Ec3VsPV3qYC2UJzIh+V0QjhoJcMma6faTABqdNmcmZRhP81dMIDrGWUViIRn05rN2GjjA64e3N8vgQuf+XvVpDeNRdqAl6CNzkai0VeEBjnUlPGKlLBUWhXOBKiLpCTU1R9MsIOO/aBMeDeNzWugJsJJ8O14XhhppplAU4OwDk55Xa+66y2cIqblB5X9+7ZWczoWpcoX7V139QgUCqZgegTE/13Es9SJNX2gn3e7FPHkwh+5nFIHN9KA3UqOm</string>
+    <boolean name="desktopMouse" value="false" />
+    <boolean name="rumblePhone" value="false" />
+    <boolean name="swapAB" value="false" />
+    <boolean name="stretch" value="false" />
+    <boolean name="usbAll" value="false" />
+    <string name="stats">line</string>
+    <int name="hinted" value="1" />
+    <boolean name="equalizer" value="false" />
+    <boolean name="pip" value="false" />
+    <boolean name="latencyAfter" value="false" />
+    <string name="audio">2</string>
+    <int name="deadzone" value="7" />
+    <boolean name="usbDriver" value="true" />
+    <boolean name="guide" value="true" />
+    <string name="height">720</string>
+    <string name="apps">Desktop&#10;Low Res Desktop&#10;Steam Big Picture</string>
+    <boolean name="mouseNav" value="false" />
+    <boolean name="allFps" value="false" />
+    <boolean name="buttons" value="true" />
+    <boolean name="motion" value="true" />
+    <boolean name="fullRange" value="false" />
+    <string name="hosts">[&quot;10.0.2.2&quot;]</string>
+    <int name="fps" value="30" />
+    <string name="touch">pad</string>
+    <boolean name="onlySticks" value="false" />
+    <int name="mbps" value="5" />
+    <boolean name="motionPhone" value="false" />
+    <boolean name="autoPads" value="true" />
+    <string name="scrollStick">right</string>
+    <string name="codec">auto</string>
+    <boolean name="pcSound" value="false" />
+    <string name="pacing">latency</string>
+    <int name="port" value="47989" />
+    <boolean name="lowerRefresh" value="false" />
+    <boolean name="gameSettings" value="false" />
+    <boolean name="hdr" value="false" />
+    <string name="name">PCU-c590ac3e</string>
+    <int name="opacity" value="90" />
+    <boolean name="noWarnings" value="false" />
+<boolean name="stretch" value="true" /><boolean name="pip" value="true" /><string name="pacing">balanced</string></map>

@@ -1,0 +1,324 @@
+[2026-12-27 22:04:39.857002] [0x00007f5174e10000] [info]    [misc] has_elevated_privileges found permitted cap:21
+[2026-12-27 22:04:39.857050] [0x00007f5174e10000] [info]    [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.857111] [0x00007f5174e10000] [info]    [misc] has_elevated_privileges found permitted cap:23
+[2026-12-27 22:04:39.857119] [0x00007f5174e10000] [info]    [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.857161] [0x00007f5174e10000] [info]    config: 'min_log_level' = info
+[2026-12-27 22:04:39.857164] [0x00007f5174e10000] [info]    config: 'capture' = x11
+[2026-12-27 22:04:39.857168] [0x00007f5174e10000] [info]    config: 'encoder' = software
+[2026-12-27 22:04:39.857]: Info: Sunshine version: 2026.914.233613 commit: 63d35f702ee9e362e43263742981836ec0710384
+[2026-12-27 22:04:39.857]: Info: Package Publisher: LizardByte
+[2026-12-27 22:04:39.857]: Info: Publisher Website: https://app.lizardbyte.dev
+[2026-12-27 22:04:39.857]: Info: Get support: https://app.lizardbyte.dev/support
+[2026-12-27 22:04:39.857]: Info: config: 'encoder' = software
+[2026-12-27 22:04:39.857]: Info: config: 'capture' = x11
+[2026-12-27 22:04:39.857]: Info: config: 'min_log_level' = info
+[2026-12-27 22:04:39.858]: Info: Detecting displays
+[2026-12-27 22:04:39.859]: Info: Detected display: screen (id: 0)screen connected: true
+[2026-12-27 22:04:39.888]: Warning: Gamepad auto is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad generic is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad x360 is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad xone is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad xseries is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad ds4 is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad ds5 is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: Gamepad switch is disabled due to gamepads.virtualhid-not-available
+[2026-12-27 22:04:39.888]: Warning: No gamepad input is available
+[2026-12-27 22:04:39.888]: Info: Trying encoder [software]
+[2026-12-27 22:04:39.888]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.888]: Error: Failed to drop CAP_SYS_ADMIN
+[2026-12-27 22:04:39.888]: Info: Screencasting with X11
+[2026-12-27 22:04:39.889]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.889]: Info: Creating encoder [libx264]
+[2026-12-27 22:04:39.889]: Info: Color coding: SDR (Rec. 601)
+[2026-12-27 22:04:39.889]: Info: Color depth: 8-bit
+[2026-12-27 22:04:39.889]: Info: Color range: JPEG
+[2026-12-27 22:04:39.889]: Info: Streaming bitrate is 1000000
+[2026-12-27 22:04:39.890]: Info: [libx264 @ 0x555a20a6c5c0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:04:39.891]: Info: [libx264 @ 0x555a20a6c5c0] profile High, level 4.2, 4:2:0, 8-bit
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] frame I:1     Avg QP:31.00  size:  1203
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] mb I  I16..4: 99.9%  0.0%  0.0%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] 8x8 transform intra:0.0%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] coded y,uvDC,uvAC intra: 0.0% 0.0% 0.0%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 75% 12%  0%  0%  0%  0% 12%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 100%  0%  0%  0%  0%  0%  0%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] i8c dc,h,v,p: 100%  0%  0%  0%
+[2026-12-27 22:04:39.908]: Info: [libx264 @ 0x555a20a6c5c0] kb/s:577.44
+[2026-12-27 22:04:39.909]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.909]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.909]: Info: Screencasting with X11
+[2026-12-27 22:04:39.909]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.910]: Info: Creating encoder [libx264]
+[2026-12-27 22:04:39.910]: Info: Color coding: SDR (Rec. 601)
+[2026-12-27 22:04:39.910]: Info: Color depth: 8-bit
+[2026-12-27 22:04:39.910]: Info: Color range: JPEG
+[2026-12-27 22:04:39.910]: Info: Streaming bitrate is 1000000
+[2026-12-27 22:04:39.910]: Info: [libx264 @ 0x555a20a6c5c0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:04:39.911]: Info: [libx264 @ 0x555a20a6c5c0] profile High 4:4:4 Predictive, level 4.2, 4:4:4, 8-bit
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] frame I:1     Avg QP:31.00  size:  1318
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] mb I  I16..4: 99.9%  0.0%  0.0%
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] 8x8 transform intra:0.0%
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] coded y,u,v intra: 0.0% 0.0% 0.0%
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 75% 12%  0%  0%  0%  0% 12%
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 100%  0%  0%  0%  0%  0%  0%
+[2026-12-27 22:04:39.939]: Info: [libx264 @ 0x555a20a6c5c0] kb/s:632.64
+[2026-12-27 22:04:39.940]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.940]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.940]: Info: Screencasting with X11
+[2026-12-27 22:04:39.940]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.941]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.941]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.941]: Info: Screencasting with X11
+[2026-12-27 22:04:39.942]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.942]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.942]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.942]: Info: Screencasting with X11
+[2026-12-27 22:04:39.943]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.943]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.943]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.943]: Info: Screencasting with X11
+[2026-12-27 22:04:39.944]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.944]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.944]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.944]: Info: Screencasting with X11
+[2026-12-27 22:04:39.944]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.945]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:04:39.945]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:04:39.945]: Info: Screencasting with X11
+[2026-12-27 22:04:39.945]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:04:39.946]: Info: // Testing for available encoders, this may generate errors. You can safely ignore those errors. //
+[2026-12-27 22:04:39.946]: Info: 
+[2026-12-27 22:04:39.946]: Info: // Ignore any errors mentioned above, they are not relevant. //
+[2026-12-27 22:04:39.946]: Info: 
+[2026-12-27 22:04:39.946]: Info: Found H.264 encoder: libx264 [software]
+[2026-12-27 22:04:40.355]: Info: Starting system tray
+[2026-12-27 22:04:40.355]: Info: Configuration UI available at [https://localhost:47990]
+[2026-12-27 22:04:40.356]: Error: Failed to create client: Daemon not running
+[2026-12-27 22:04:40.363]: Warning: Failed to create system tray
+[2026-12-27 22:04:40.363]: Info: Starting main loop
+[2026-12-27 22:04:40.363]: Error: System tray is not initialized
+[2026-12-27 22:04:40.363]: Info: Main loop has exited
+[2026-12-27 22:07:21.111]: Info: Display device configuration is disabled. Reverting any active display device configuration.
+[2026-12-27 22:07:21.111]: Info: Trying encoder [software]
+[2026-12-27 22:07:21.111]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.111]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.111]: Info: Screencasting with X11
+[2026-12-27 22:07:21.112]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.116]: Info: Creating encoder [libx264]
+[2026-12-27 22:07:21.116]: Info: Color coding: SDR (Rec. 601)
+[2026-12-27 22:07:21.116]: Info: Color depth: 8-bit
+[2026-12-27 22:07:21.116]: Info: Color range: JPEG
+[2026-12-27 22:07:21.116]: Info: Streaming bitrate is 1000000
+[2026-12-27 22:07:21.116]: Info: [libx264 @ 0x7f513c04bb80] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:07:21.117]: Info: [libx264 @ 0x7f513c04bb80] profile High, level 4.2, 4:2:0, 8-bit
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] frame I:1     Avg QP:31.00  size:  1205
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] mb I  I16..4: 99.9%  0.0%  0.0%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] 8x8 transform intra:0.0%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] coded y,uvDC,uvAC intra: 0.0% 0.0% 0.0%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 75% 12%  0%  0%  0%  0% 12%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0%  0% 100%  0%  0%  0%  0%  0%  0%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] i8c dc,h,v,p: 100%  0%  0%  0%
+[2026-12-27 22:07:21.189]: Info: [libx264 @ 0x7f513c04bb80] kb/s:578.40
+[2026-12-27 22:07:21.191]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.191]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.192]: Info: Screencasting with X11
+[2026-12-27 22:07:21.193]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.194]: Info: Creating encoder [libx264]
+[2026-12-27 22:07:21.194]: Info: Color coding: SDR (Rec. 601)
+[2026-12-27 22:07:21.194]: Info: Color depth: 8-bit
+[2026-12-27 22:07:21.194]: Info: Color range: JPEG
+[2026-12-27 22:07:21.194]: Info: Streaming bitrate is 1000000
+[2026-12-27 22:07:21.195]: Info: [libx264 @ 0x7f513c04bb80] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:07:21.195]: Info: [libx264 @ 0x7f513c04bb80] profile High 4:4:4 Predictive, level 4.2, 4:4:4, 8-bit
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] frame I:1     Avg QP:32.13  size:  1421
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] mb I  I16..4: 99.9%  0.0%  0.0%
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] 8x8 transform intra:0.0%
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] coded y,u,v intra: 0.0% 0.0% 0.0%
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  6% 19% 56%  6%  0%  0%  0%  0% 12%
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0% 34% 62%  0%  0%  0%  0%  0%  3%
+[2026-12-27 22:07:21.246]: Info: [libx264 @ 0x7f513c04bb80] kb/s:682.08
+[2026-12-27 22:07:21.248]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.248]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.248]: Info: Screencasting with X11
+[2026-12-27 22:07:21.251]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.252]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.252]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.254]: Info: Screencasting with X11
+[2026-12-27 22:07:21.259]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.259]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.259]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.259]: Info: Screencasting with X11
+[2026-12-27 22:07:21.260]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.260]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.260]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.264]: Info: Screencasting with X11
+[2026-12-27 22:07:21.266]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.267]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.267]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.267]: Info: Screencasting with X11
+[2026-12-27 22:07:21.268]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.268]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.268]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.274]: Info: Screencasting with X11
+[2026-12-27 22:07:21.274]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:07:21.274]: Info: // Testing for available encoders, this may generate errors. You can safely ignore those errors. //
+[2026-12-27 22:07:21.274]: Info: 
+[2026-12-27 22:07:21.274]: Info: // Ignore any errors mentioned above, they are not relevant. //
+[2026-12-27 22:07:21.274]: Info: 
+[2026-12-27 22:07:21.274]: Info: Found H.264 encoder: libx264 [software]
+[2026-12-27 22:07:21.274]: Info: Executing [Desktop]
+[2026-12-27 22:07:21.444]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 22:07:21.469]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:07:21.479]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:07:21.481]: Warning: setpriority failed for nice -15: Permission denied
+[2026-12-27 22:07:21.484]: Info: CLIENT CONNECTED
+[2026-12-27 22:07:21.713]: Info: Detecting displays
+[2026-12-27 22:07:21.715]: Info: Detected display: screen (id: 0)screen connected: true
+[2026-12-27 22:07:21.715]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:07:21.715]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:07:21.715]: Info: Screencasting with X11
+[2026-12-27 22:07:21.715]: Info: Streaming display: screen with res 1280x720 offset by 0x0
+[2026-12-27 22:07:21.719]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:07:21.722]: Info: Creating encoder [libx264]
+[2026-12-27 22:07:21.722]: Info: Color coding: SDR (Rec. 709)
+[2026-12-27 22:07:21.722]: Info: Color depth: 8-bit
+[2026-12-27 22:07:21.722]: Info: Color range: MPEG
+[2026-12-27 22:07:21.722]: Info: Streaming bitrate is 3428000
+[2026-12-27 22:07:21.722]: Warning: setpriority failed for nice -15: Permission denied
+[2026-12-27 22:07:21.722]: Info: [libx264 @ 0x7f5114003fc0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:07:21.723]: Info: [libx264 @ 0x7f5114003fc0] profile High, level 3.1, 4:2:0, 8-bit
+[2026-12-27 22:07:21.726]: Info: Minimum FPS target set to ~15fps (66.6667ms)
+[2026-12-27 22:07:22.072]: Info: Setting default sink to: [sink-sunshine-stereo]
+[2026-12-27 22:07:22.076]: Info: Found default monitor by name: sink-sunshine-stereo.monitor
+[2026-12-27 22:07:22.083]: Warning: setpriority failed for nice -15: Permission denied
+[2026-12-27 22:07:22.087]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:07:22.087]: Info: Opus initialized: 48 kHz, 2 channels, 96 kbps (total), LOWDELAY
+[2026-12-27 22:08:18.531]: Info: Setting default sink to: [auto_null]
+[2026-12-27 22:08:18.532]: Error: Couldn't set default-sink [auto_null]: No such entity
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] frame I:3     Avg QP:11.95  size: 15091
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] frame P:1704  Avg QP: 3.97  size:   713
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] mb I  I16..4: 89.7%  2.4%  7.9%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] mb P  I16..4:  0.1%  0.0%  0.0%  P16..4:  1.7%  0.0%  0.0%  0.0%  0.0%    skip:98.2%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] 8x8 transform intra:1.8% inter:1.1%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] coded y,uvDC,uvAC intra: 6.3% 21.0% 20.0% inter: 0.5% 0.2% 0.2%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] i16 v,h,dc,p: 89%  8%  3%  0%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 13% 10% 35% 20%  4%  4%  5%  4%  5%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 23% 17% 34%  8%  4%  4%  3%  3%  4%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] i8c dc,h,v,p: 66% 10% 23%  0%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] Weighted P-Frames: Y:0.0% UV:0.0%
+[2026-12-27 22:08:18.566]: Info: [libx264 @ 0x7f5114003fc0] kb/s:177.23
+[2026-12-27 22:08:33.266]: Info: Display device configuration is disabled. Reverting any active display device configuration.
+[2026-12-27 22:08:33.266]: Info: Trying encoder [software]
+[2026-12-27 22:08:33.266]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.266]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.266]: Info: Screencasting with X11
+[2026-12-27 22:08:33.267]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.268]: Info: Creating encoder [libx264]
+[2026-12-27 22:08:33.268]: Info: Color coding: SDR (Rec. 601)
+[2026-12-27 22:08:33.268]: Info: Color depth: 8-bit
+[2026-12-27 22:08:33.268]: Info: Color range: JPEG
+[2026-12-27 22:08:33.268]: Info: Streaming bitrate is 1000000
+[2026-12-27 22:08:33.268]: Info: [libx264 @ 0x7f513c04bb80] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:08:33.268]: Info: [libx264 @ 0x7f513c04bb80] profile High, level 4.2, 4:2:0, 8-bit
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] frame I:1     Avg QP:32.00  size:  1275
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] mb I  I16..4: 99.9%  0.0%  0.0%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] 8x8 transform intra:0.0%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] coded y,uvDC,uvAC intra: 0.1% 0.1% 0.0%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] i16 v,h,dc,p: 97%  0%  3%  0%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  6%  6% 69%  6%  0%  0%  0%  0% 12%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu:  0% 34% 62%  0%  0%  0%  0%  0%  3%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] i8c dc,h,v,p: 100%  0%  0%  0%
+[2026-12-27 22:08:33.285]: Info: [libx264 @ 0x7f513c04bb80] kb/s:612.00
+[2026-12-27 22:08:33.285]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.285]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.285]: Info: Screencasting with X11
+[2026-12-27 22:08:33.286]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.287]: Info: Creating encoder [libx264]
+[2026-12-27 22:08:33.287]: Info: Color coding: SDR (Rec. 601)
+[2026-12-27 22:08:33.287]: Info: Color depth: 8-bit
+[2026-12-27 22:08:33.287]: Info: Color range: JPEG
+[2026-12-27 22:08:33.287]: Info: Streaming bitrate is 1000000
+[2026-12-27 22:08:33.287]: Info: [libx264 @ 0x7f513c04bb80] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:08:33.288]: Info: [libx264 @ 0x7f513c04bb80] profile High 4:4:4 Predictive, level 4.2, 4:4:4, 8-bit
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] frame I:1     Avg QP:35.18  size:  1571
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] mb I  I16..4: 99.7%  0.3%  0.0%
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] 8x8 transform intra:0.3%
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] coded y,u,v intra: 0.1% 0.0% 0.0%
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] i16 v,h,dc,p: 88%  9%  3%  0%
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu:  5% 34% 38% 10%  1%  0%  2%  0% 10%
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 21% 12% 60%  0%  0%  0%  0%  0%  6%
+[2026-12-27 22:08:33.332]: Info: [libx264 @ 0x7f513c04bb80] kb/s:754.08
+[2026-12-27 22:08:33.335]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.335]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.335]: Info: Screencasting with X11
+[2026-12-27 22:08:33.336]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.336]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.337]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.337]: Info: Screencasting with X11
+[2026-12-27 22:08:33.337]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.338]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.338]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.338]: Info: Screencasting with X11
+[2026-12-27 22:08:33.339]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.340]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.340]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.340]: Info: Screencasting with X11
+[2026-12-27 22:08:33.340]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.341]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.341]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.341]: Info: Screencasting with X11
+[2026-12-27 22:08:33.342]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.342]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:33.342]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:33.342]: Info: Screencasting with X11
+[2026-12-27 22:08:33.343]: Warning: Couldn't get info for requested display [], defaulting to recording entire virtual desktop
+[2026-12-27 22:08:33.343]: Info: // Testing for available encoders, this may generate errors. You can safely ignore those errors. //
+[2026-12-27 22:08:33.343]: Info: 
+[2026-12-27 22:08:33.343]: Info: // Ignore any errors mentioned above, they are not relevant. //
+[2026-12-27 22:08:33.343]: Info: 
+[2026-12-27 22:08:33.343]: Info: Found H.264 encoder: libx264 [software]
+[2026-12-27 22:08:33.343]: Info: Executing [Desktop]
+[2026-12-27 22:08:34.057]: Info: New streaming session started [active sessions: 1]
+[2026-12-27 22:08:34.061]: Warning: setpriority failed for nice -15: Permission denied
+[2026-12-27 22:08:34.064]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:08:34.066]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:08:34.614]: Info: Setting default sink to: [sink-sunshine-stereo]
+[2026-12-27 22:08:34.614]: Info: Found default monitor by name: sink-sunshine-stereo.monitor
+[2026-12-27 22:08:34.617]: Warning: setpriority failed for nice -15: Permission denied
+[2026-12-27 22:08:34.620]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:08:34.620]: Info: Opus initialized: 48 kHz, 2 channels, 96 kbps (total), LOWDELAY
+[2026-12-27 22:08:34.762]: Info: CLIENT CONNECTED
+[2026-12-27 22:08:34.841]: Info: Detecting displays
+[2026-12-27 22:08:34.842]: Info: Detected display: screen (id: 0)screen connected: true
+[2026-12-27 22:08:34.842]: Error: Failed to gain CAP_SYS_ADMIN
+[2026-12-27 22:08:34.842]: Info: [misc] drop_elevated_privileges succeeded in dropping capabilities
+[2026-12-27 22:08:34.842]: Info: Screencasting with X11
+[2026-12-27 22:08:34.843]: Info: Streaming display: screen with res 1280x720 offset by 0x0
+[2026-12-27 22:08:34.846]: Warning: setpriority failed for nice -10: Permission denied
+[2026-12-27 22:08:34.846]: Info: Creating encoder [libx264]
+[2026-12-27 22:08:34.846]: Info: Color coding: SDR (Rec. 709)
+[2026-12-27 22:08:34.846]: Info: Color depth: 8-bit
+[2026-12-27 22:08:34.846]: Info: Color range: MPEG
+[2026-12-27 22:08:34.846]: Info: Streaming bitrate is 3428000
+[2026-12-27 22:08:34.847]: Info: [libx264 @ 0x7f5100003300] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[2026-12-27 22:08:34.848]: Info: [libx264 @ 0x7f5100003300] profile High, level 3.1, 4:2:0, 8-bit
+[2026-12-27 22:08:34.850]: Warning: setpriority failed for nice -15: Permission denied
+[2026-12-27 22:08:34.851]: Info: Minimum FPS target set to ~15fps (66.6667ms)
+[2026-12-27 22:09:15.724]: Info: CLIENT DISCONNECTED
+[2026-12-27 22:09:15.729]: Info: Setting default sink to: [auto_null]
+[2026-12-27 22:09:15.752]: Info: [libx264 @ 0x7f5100003300] frame I:1     Avg QP:13.68  size: 14037
+[2026-12-27 22:09:15.752]: Info: [libx264 @ 0x7f5100003300] frame P:1224  Avg QP: 4.05  size:   647
+[2026-12-27 22:09:15.752]: Info: [libx264 @ 0x7f5100003300] mb I  I16..4: 89.8%  2.8%  7.4%
+[2026-12-27 22:09:15.752]: Info: [libx264 @ 0x7f5100003300] mb P  I16..4:  0.1%  0.0%  0.0%  P16..4:  1.6%  0.0%  0.0%  0.0%  0.0%    skip:98.3%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] 8x8 transform intra:2.1% inter:1.0%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] coded y,uvDC,uvAC intra: 8.4% 19.2% 17.7% inter: 0.5% 0.2% 0.2%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] i16 v,h,dc,p: 86% 10%  3%  0%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 12%  8% 35% 24%  4%  4%  3%  5%  5%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 19% 17% 36%  8%  4%  3%  3%  4%  6%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] i8c dc,h,v,p: 71% 13% 15%  1%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] Weighted P-Frames: Y:0.0% UV:0.0%
+[2026-12-27 22:09:15.753]: Info: [libx264 @ 0x7f5100003300] kb/s:157.90
+[2026-12-27 22:09:15.923]: Error: Couldn't set default-sink [auto_null]: No such entity
