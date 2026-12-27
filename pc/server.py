@@ -2208,6 +2208,7 @@ async def main():
 if __name__ == "__main__":
     if "--watch" in sys.argv:  # the second process: see health.py
         pid, port, tls = map(int, sys.argv[sys.argv.index("--watch") + 1:][:3])
+        log("watchdog ready")
         health.watch(pid, PID_PATH, port, tls, lambda: health.start([]), log)
         sys.exit(0)
     if "--phone-link" in sys.argv:

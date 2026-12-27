@@ -27,5 +27,8 @@ jobs:
       - run: python -u test_silence.py
       - run: python -u test_priority.py
       - run: python -u test_health.py
+      - if: runner.os == 'Windows'
+        run: python -u drill_health.py
+        timeout-minutes: 6
       - name: The pointer goes to the middle of the screen
         run: python -u test_center.py
